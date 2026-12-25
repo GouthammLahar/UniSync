@@ -364,6 +364,72 @@ async function handleRegenerateCode(db, decoded, body, res) {
   return res.status(503).json({ error: 'Code collision during regeneration — please try again.' });
 }
 
+async function deleteCollectionDocs(db, colRef, batchSize = 400) {
+  while (true) {
+    const snap = await colRef.limit(batchSize).get();
+    if (snap.empty) break;
+
+    const batch = db.batch();
+    for (const docSnap of snap.docs) {
+      batch.delete(docSnap.ref);
+    }
+    await batch.commit();
+
+    if (snap.docs.length < batchSize) break;
+  }
+}
+
+async function handleDeleteGroup(db, decoded, body, res) {
+  const uid = decoded.uid;
+  const groupId = String(body?.groupId || '').trim();
+  if (!groupId) {
+    return res.status(400).json({ error: 'groupId is required.' });
+  }
+
+  const groupRef = db.collection('groups').doc(groupId);
+  const groupSnap = await groupRef.get();
+  if (!groupSnap.exists) {
+    return res.status(404).json({ error: 'Squad not found.' });
+  }
+
+  const groupData = groupSnap.data();
+  if (groupData.adminUid !== uid) {
+    return res.status(403).json({ error: 'Only the squad admin can delete this squad.' });
+  }
+
+  // 1. Collect member UIDs and remove groupId from each member's users/{uid}.groups
+  const membersSnap = await groupRef.collection('members').get();
+  const memberUids = membersSnap.docs.map(d => d.id);
+  for (let i = 0; i < memberUids.length; i += 400) {
+    const chunk = memberUids.slice(i, i + 400);
+    const batch = db.batch();
+    for (const memberUid of chunk) {
+      batch.set(
+        db.collection('users').doc(memberUid),
+        { groups: FieldValue.arrayRemove(groupId) },
+        { merge: true }
+      );
+    }
+    await batch.commit();
+  }
+
+  // 2. Delete subcollections (members, schedules, messages)
+  await deleteCollectionDocs(db, groupRef.collection('members'));
+  await deleteCollectionDocs(db, groupRef.collection('schedules'));
+  await deleteCollectionDocs(db, groupRef.collection('messages'));
+
+  // 3. Release joining code reservation and delete the root group document
+  const batch = db.batch();
+  const oldCode = normaliseJoinCode(groupData.code);
+  if (oldCode) {
+    batch.delete(db.collection('groupCodes').doc(oldCode));
+  }
+  batch.delete(groupRef);
+  await batch.commit();
+
+  return res.status(200).json({ success: true, deletedGroupId: groupId });
+}
+
 export async function handleGroupsRequest(req, res, deps = {}) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
@@ -387,6 +453,8 @@ export async function handleGroupsRequest(req, res, deps = {}) {
         return await handleJoinGroup(db, decoded, body, res);
       case 'regenerate-code':
         return await handleRegenerateCode(db, decoded, body, res);
+      case 'delete':
+        return await handleDeleteGroup(db, decoded, body, res);
       default:
         return res.status(400).json({ error: 'Invalid group action' });
     }

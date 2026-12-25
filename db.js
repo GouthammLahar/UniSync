@@ -155,7 +155,7 @@ export async function leaveGroup(groupId) {
   const userRef = doc(db, "users", uid);
   const snap = await getDoc(userRef);
   if (snap.exists()) {
-    const groups = snap.data().groups.filter(id => id !== groupId);
+    const groups = (snap.data().groups || []).filter(id => id !== groupId);
     await setDoc(userRef, { groups }, { merge: true });
   }
   // 2. Delete member and schedule docs
@@ -181,10 +181,9 @@ export async function kickMember(groupId, memberUid) {
 }
 
 export async function deleteGroup(groupId) {
-  // FireStore doesn't auto-delete subcollections securely from client without a Cloud Function,
-  // but we can delete the root group doc. The security rules will instantly lock out all reads,
-  // and the client checking `userGroups` will realize the doc is missing and auto-leave.
-  await deleteDoc(doc(db, "groups", groupId));
+  if (!auth.currentUser) throw new Error('Not authenticated');
+  if (!groupId) throw new Error('groupId is required');
+  return callGroupsApi({ action: 'delete', groupId });
 }
 
 

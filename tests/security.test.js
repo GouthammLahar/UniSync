@@ -56,6 +56,33 @@ function createInMemoryDb(initial = {}) {
         const docId = id || `auto_${autoCounter++}`;
         return makeDocRef(`${colPath}/${docId}`);
       },
+      async get() {
+        const prefix = `${colPath}/`;
+        const docs = [];
+        for (const [k, v] of store.entries()) {
+          if (!k.startsWith(prefix)) continue;
+          const rest = k.slice(prefix.length);
+          if (rest.includes('/')) continue;
+          docs.push({ id: rest, ref: makeDocRef(k), data: () => structuredClone(v) });
+        }
+        return { empty: docs.length === 0, docs };
+      },
+      limit(n) {
+        return {
+          async get() {
+            const prefix = `${colPath}/`;
+            const docs = [];
+            for (const [k, v] of store.entries()) {
+              if (!k.startsWith(prefix)) continue;
+              const rest = k.slice(prefix.length);
+              if (rest.includes('/')) continue;
+              docs.push({ id: rest, ref: makeDocRef(k), data: () => structuredClone(v) });
+              if (docs.length >= n) break;
+            }
+            return { empty: docs.length === 0, docs };
+          }
+        };
+      },
       where(field, op, value) {
         return {
           limit() {
@@ -86,6 +113,11 @@ function createInMemoryDb(initial = {}) {
       const toAdd = val.elements || [];
       return Array.from(new Set([...prev, ...toAdd]));
     }
+    if (val && typeof val === 'object' && val.constructor?.name === 'ArrayRemoveTransform') {
+      const prev = Array.isArray(existing[key]) ? existing[key] : [];
+      const toRemove = new Set(val.elements || []);
+      return prev.filter(item => !toRemove.has(item));
+    }
     return val;
   }
 
@@ -96,6 +128,27 @@ function createInMemoryDb(initial = {}) {
     },
     doc(docPath) {
       return makeDocRef(docPath);
+    },
+    batch() {
+      const ops = [];
+      return {
+        set(ref, data, opts = {}) {
+          ops.push(() => {
+            const prev = opts.merge ? (store.get(ref.path) || {}) : {};
+            const next = { ...prev };
+            for (const [k, v] of Object.entries(data)) {
+              next[k] = applyValue(prev, k, v);
+            }
+            store.set(ref.path, next);
+          });
+        },
+        delete(ref) {
+          ops.push(() => store.delete(ref.path));
+        },
+        async commit() {
+          for (const op of ops) op();
+        }
+      };
     },
     async runTransaction(fn) {
       const tx = {
@@ -126,12 +179,14 @@ function createInMemoryDb(initial = {}) {
 test('firestore.rules locks down groups, members, notifications, meetings, fcmTokens, and groupCodes', () => {
   const rules = fs.readFileSync(path.resolve(process.cwd(), 'firestore.rules'), 'utf-8');
 
-  assert.match(rules, /match \/users\/\{userId\}[\s\S]*?hasOnly\(\['groups'\]\)/);
+  assert.match(rules, /match \/users\/\{userId\}[\s\S]*?allow create:[\s\S]*?hasOnly\(\['groups'\]\)/);
+  assert.match(rules, /match \/users\/\{userId\}[\s\S]*?allow update:[\s\S]*?affectedKeys\(\)\.hasOnly\(\['groups'\]\)/);
   assert.match(rules, /match \/groups\/\{groupId\}[\s\S]*?allow get: if isGroupMember\(\);/);
   assert.match(rules, /match \/groups\/\{groupId\}[\s\S]*?allow list: if false;/);
   assert.match(rules, /match \/groups\/\{groupId\}[\s\S]*?allow create: if false;/);
   assert.match(rules, /match \/members\/\{memberUid\}[\s\S]*?allow create: if false;/);
   assert.match(rules, /match \/members\/\{memberUid\}[\s\S]*?affectedKeys\(\)\.hasOnly\(\['name', 'nameLower', 'nicknames'\]\)/);
+  assert.match(rules, /match \/schedules\/\{scheduleUid\}[\s\S]*?allow delete:[\s\S]*?isGroupAdmin\(\)/);
   assert.match(rules, /match \/meetings\/\{meetingId\}[\s\S]*?allow create, update, delete: if false;/);
   assert.match(rules, /match \/notifications\/\{notifId\}[\s\S]*?allow create, delete: if false;/);
   assert.match(rules, /match \/groupCodes\/\{codeId\}[\s\S]*?allow read, write: if false;/);
@@ -335,6 +390,48 @@ test('API /api/groups enforces distributed per-user rate limits on check-code an
     { verifyToken: verifyUser, getAdminFirestore: () => db }
   );
   assert.equal(limitedJoinRes.statusCode, 429);
+});
+
+test('API /api/groups safely deletes squad, subcollections, groupCodes, and user memberships (admin only)', async () => {
+  const db = createInMemoryDb({
+    'groups/del_1': { name: 'Delete Squad', code: 'DEL2026', adminUid: 'admin_del' },
+    'groupCodes/DEL2026': { groupId: 'del_1' },
+    'groups/del_1/members/admin_del': { uid: 'admin_del', name: 'Admin' },
+    'groups/del_1/members/mem_2': { uid: 'mem_2', name: 'Member' },
+    'groups/del_1/schedules/admin_del': { schedule: {} },
+    'groups/del_1/schedules/mem_2': { schedule: {} },
+    'groups/del_1/messages/msg_1': { message: 'hello' },
+    'users/admin_del': { groups: ['del_1', 'other_1'] },
+    'users/mem_2': { groups: ['del_1'] }
+  });
+
+  // Non-admin cannot delete
+  const nonAdminRes = createMockRes();
+  await handleGroupsRequest(
+    { method: 'POST', body: { action: 'delete', groupId: 'del_1' }, headers: {} },
+    nonAdminRes,
+    { verifyToken: async () => ({ uid: 'mem_2' }), getAdminFirestore: () => db }
+  );
+  assert.equal(nonAdminRes.statusCode, 403);
+  assert.ok(db.store.has('groups/del_1'));
+
+  // Admin deletes squad and all orphaned records
+  const adminRes = createMockRes();
+  await handleGroupsRequest(
+    { method: 'POST', body: { action: 'delete', groupId: 'del_1' }, headers: {} },
+    adminRes,
+    { verifyToken: async () => ({ uid: 'admin_del' }), getAdminFirestore: () => db }
+  );
+  assert.equal(adminRes.statusCode, 200);
+  assert.equal(db.store.has('groups/del_1'), false);
+  assert.equal(db.store.has('groupCodes/DEL2026'), false);
+  assert.equal(db.store.has('groups/del_1/members/admin_del'), false);
+  assert.equal(db.store.has('groups/del_1/members/mem_2'), false);
+  assert.equal(db.store.has('groups/del_1/schedules/admin_del'), false);
+  assert.equal(db.store.has('groups/del_1/schedules/mem_2'), false);
+  assert.equal(db.store.has('groups/del_1/messages/msg_1'), false);
+  assert.deepEqual(db.store.get('users/admin_del').groups, ['other_1']);
+  assert.deepEqual(db.store.get('users/mem_2').groups, []);
 });
 
 test('isAuthError accurately distinguishes auth failures from application errors', () => {

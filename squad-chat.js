@@ -15,6 +15,7 @@ import {
   serverTimestamp
 } from 'firebase/firestore';
 import { db, auth, getGroupProfile } from './db.js?v=10';
+import { isNavigatorOnline } from './network-utils.js';
 
 // Module State
 let _activeGroupIdGetter = null;
@@ -140,6 +141,11 @@ async function handleFormSubmit(e) {
   const user = auth.currentUser;
   if (!user) {
     window.__unisyncToast?.('You must be signed in to send messages.', 'danger');
+    return;
+  }
+
+  if (!isNavigatorOnline()) {
+    window.__unisyncToast?.('You are offline. Your message was kept in the box — send again when reconnected.', 'warning');
     return;
   }
 

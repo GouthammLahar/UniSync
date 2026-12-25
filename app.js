@@ -16,11 +16,12 @@ import {
   findCommonFreeSlots,
   checkStudentBusy
 } from './schedule-utils.js?v=10';
-import { initMeetingsModule, enterMeetingsView, cleanupMeetingsModule } from './meetings.js?v=10';
+import { initMeetingsModule, enterMeetingsView, cleanupMeetingsModule, refreshGmailStatus } from './meetings.js?v=10';
 import { initNotificationBell, cleanupNotificationBell } from './notifications.js?v=10';
 import { initAssistant, toggleAssistantFab, closeAssistantDrawer } from './assistant.js?v=11';
 import { initSquadChat, switchSquadSubtab, openSquadChat, closeSquadChatListener } from './squad-chat.js?v=10';
 import { registerServiceWorker } from './fcm.js?v=10';
+import { classifyError, isNavigatorOnline } from './network-utils.js';
 
 // Initialize Vercel Web Analytics exactly once
 inject();
@@ -292,6 +293,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
     try {
       allMyGroups = await getUserGroups();
+      if (allMyGroups._fromCache && !isNavigatorOnline()) {
+        updateNetworkBanner('offline', 'You are offline — showing cached squad and timetable data. Changes cannot be saved until you reconnect.');
+      } else if (allMyGroups._fromCache) {
+        updateNetworkBanner('cached', 'Showing cached data while reconnecting to server…');
+      }
     } catch(e) {
       console.error('getUserGroups failed:', e);
       showToast(friendlyFirebaseError(e, 'Unable to load your squads. Please try again.'), 'danger');
@@ -738,16 +744,18 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function friendlyFirebaseError(err, fallback = 'Something went wrong. Please try again.') {
     console.error('[UniSync Error]', err);
+    const kind = classifyError(err);
     const code = String(err?.code || '').toLowerCase();
-    const msg = String(err?.message || '').toLowerCase();
-    if (code.includes('permission-denied') || msg.includes('permission-denied')) {
+    if (kind === 'PERMISSION_DENIED') {
       return 'You do not have permission to perform this action.';
     }
-    if (code.includes('unauthenticated') || code.includes('token-expired')) {
+    if (kind === 'AUTH_EXPIRED') {
       return 'Your session has expired. Please sign in again.';
     }
-    if (code.includes('unavailable') || code.includes('network-request-failed') || msg.includes('network')) {
-      return 'Network connection issue. Please check your internet and try again.';
+    if (kind === 'NETWORK_OFFLINE') {
+      return err?.code === 'NETWORK_OFFLINE' && err?.message
+        ? err.message
+        : 'Network connection issue. Please check your internet and try again.';
     }
     if (code.includes('not-found')) {
       return 'The requested item could not be found. It may have been removed.';
@@ -761,6 +769,44 @@ document.addEventListener('DOMContentLoaded', () => {
     return fallback;
   }
   window.__unisyncFriendlyError = friendlyFirebaseError;
+
+  // ── OFFLINE / RECONNECTION STATUS & AUTO-SYNC ─────────────────────────────
+  const networkBanner = document.getElementById('network-status-banner');
+  const networkBannerText = document.getElementById('network-status-text');
+
+  function updateNetworkBanner(mode, customMessage = '') {
+    if (!networkBanner || !networkBannerText) return;
+    networkBanner.classList.remove('hidden', 'offline', 'syncing', 'cached');
+    if (mode === 'online') {
+      networkBanner.classList.add('hidden');
+      networkBannerText.textContent = '';
+      return;
+    }
+    networkBanner.classList.add(mode);
+    networkBannerText.textContent = customMessage;
+  }
+
+  if (!isNavigatorOnline()) {
+    updateNetworkBanner('offline', 'You are offline — showing cached data. Changes cannot be saved until you reconnect.');
+  }
+
+  window.addEventListener('offline', () => {
+    updateNetworkBanner('offline', 'You are offline — showing cached data. Changes cannot be saved until you reconnect.');
+  });
+
+  window.addEventListener('online', async () => {
+    updateNetworkBanner('syncing', 'Back online — syncing your workspace…');
+    try {
+      if (auth.currentUser) {
+        await reloadAllUserGroups();
+        await refreshGmailStatus().catch(() => {});
+      }
+      updateNetworkBanner('online');
+      showToast('Back online! Workspace synced.', 'success');
+    } catch {
+      updateNetworkBanner('cached', 'Reconnected, but some data could not refresh yet. Please retry.');
+    }
+  });
 
   // Global Escape-to-close for any open modal overlay
   document.addEventListener('keydown', (e) => {

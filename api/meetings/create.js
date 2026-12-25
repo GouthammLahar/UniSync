@@ -40,6 +40,24 @@ export default async function handler(req, res) {
     const db = getAdminFirestore();
     const FieldValue = (await import('firebase-admin/firestore')).FieldValue;
 
+    const clientRequestId = typeof meetingData.clientRequestId === 'string'
+      ? meetingData.clientRequestId.trim().slice(0, 100)
+      : '';
+    if (clientRequestId) {
+      const existingByReq = await db.collection('meetings')
+        .where('organizerUid', '==', uid)
+        .where('clientRequestId', '==', clientRequestId)
+        .limit(1)
+        .get();
+      if (!existingByReq.empty) {
+        return res.status(200).json({
+          success: true,
+          meetingId: existingByReq.docs[0].id,
+          deduplicated: true
+        });
+      }
+    }
+
     const participants = Array.from(new Set(meetingData.participants.map(p => String(p).trim()).filter(Boolean)));
     if (!participants.includes(uid)) participants.unshift(uid);
     if (participants.length > 50) {
@@ -79,6 +97,7 @@ export default async function handler(req, res) {
       location: String(meetingData.location || '').trim().slice(0, 200),
       notes: String(meetingData.notes || '').trim().slice(0, 1000),
       meetingType: ['friend', 'squad', 'study', 'project', 'other'].includes(meetingData.meetingType) ? meetingData.meetingType : 'friend',
+      ...(clientRequestId ? { clientRequestId } : {}),
       status: 'pending',
       reminderSent: false,
       createdAt: FieldValue.serverTimestamp(),

@@ -7,6 +7,7 @@ UniSync separates tests into three layers so unit tests stay fast and isolated w
 1. **Unit & Mocked Admin SDK Tests (`npm test`)**
    - `tests/schedule.test.js` — deterministic timetable parsing, busy-window, and common free-slot intersection tests.
    - `tests/security.test.js` — static `firestore.rules` checks plus mocked-DB tests for `/api/groups` (`create`, `join`, `check-code`, `regenerate-code`, `delete`, rate limiting, legacy `CLA-XXXX` normalization), `isAuthError()`, Gmail OAuth signed state, and `/api/reminders/cron` fail-closed `401`.
+   - `tests/offline.test.js` — error classification (`AUTH_EXPIRED` vs `NETWORK_OFFLINE`), offline fail-fast checks, and idempotency key generation.
    - Does **not** require Java or Firebase Emulators.
 
 2. **Runtime Firestore Security Rules Tests (`npm run test:rules`)**

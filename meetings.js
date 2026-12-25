@@ -8,6 +8,7 @@ import {
 } from './meetings-db.js?v=10';
 import { findCommonFreeSlots, formatTime12, formatDuration } from './schedule-utils.js?v=10';
 import { auth } from './db.js?v=10';
+import { assertOnline, classifyError, createOfflineError, generateClientRequestId } from './network-utils.js';
 
 /* ── State ── */
 let _unsubMeetings = null;
@@ -18,6 +19,8 @@ let _getActiveGroupId   = null;
 let _getActiveGroupMeta = null;
 let _showToast          = null;
 let _meetingsInitialized = false;
+const _inFlightMeetingActions = new Set();
+let _pendingCreateRequestId = null;
 
 /* ── Bootstrap ── */
 
@@ -427,18 +430,40 @@ function _buildMeetingCard(m, type) {
 async function _callMeetingApi(endpoint, body) {
   const user = auth.currentUser;
   if (!user) throw new Error('Not authenticated');
-  const token = await user.getIdToken();
-  const res = await fetch(endpoint, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${token}`
-    },
-    body: JSON.stringify(body)
-  });
+  assertOnline('You are offline. Meeting changes require an internet connection — please retry when back online.');
+
+  let token;
+  try {
+    token = await user.getIdToken();
+  } catch (err) {
+    if (classifyError(err) === 'NETWORK_OFFLINE') {
+      throw createOfflineError('Network unavailable while verifying your session. Please reconnect and retry.');
+    }
+    throw err;
+  }
+
+  let res;
+  try {
+    res = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`
+      },
+      body: JSON.stringify(body)
+    });
+  } catch (err) {
+    if (classifyError(err) === 'NETWORK_OFFLINE') {
+      throw createOfflineError('Network connection lost. Please retry when back online.');
+    }
+    throw err;
+  }
+
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(data.error || `Request failed (${res.status})`);
+    const err = new Error(data.error || `Request failed (${res.status})`);
+    if (res.status === 401) err.code = 'UNAUTHENTICATED';
+    throw err;
   }
   return data;
 }
@@ -448,12 +473,24 @@ async function _callMeetingApi(endpoint, body) {
 async function _handleRespond(meetingId, response) {
   const uid = auth.currentUser?.uid;
   if (!uid) return;
+  const actionKey = `respond:${meetingId}`;
+  if (_inFlightMeetingActions.has(actionKey)) return;
+  _inFlightMeetingActions.add(actionKey);
+
   try {
     await _callMeetingApi('/api/meetings/respond', { meetingId, response });
     _showToast?.(response === 'accepted' ? '✅ Meeting accepted!' : '❌ Meeting declined.', response === 'accepted' ? 'success' : 'info');
   } catch (err) {
     console.error('respondToMeeting failed:', err);
-    _showToast?.('Failed to respond: ' + err.message, 'error');
+    const kind = classifyError(err);
+    const msg = kind === 'AUTH_EXPIRED'
+      ? 'Your session has expired. Please sign in again.'
+      : kind === 'NETWORK_OFFLINE'
+        ? err.message
+        : `Failed to respond: ${err.message}`;
+    _showToast?.(msg, 'error');
+  } finally {
+    _inFlightMeetingActions.delete(actionKey);
   }
 }
 
@@ -576,21 +613,9 @@ async function _handleSaveEditMeeting() {
   saveBtn.textContent = 'Saving…';
 
   try {
-    const token = await auth.currentUser?.getIdToken();
-    if (!token) throw new Error('UNAUTHENTICATED');
-
-    const res = await fetch('/api/meetings/update', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`
-      },
-      body: JSON.stringify({ meetingId, updates })
-    });
-
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok || !data.success) {
-      throw new Error(data.error || `HTTP_${res.status}`);
+    const data = await _callMeetingApi('/api/meetings/update', { meetingId, updates });
+    if (!data.success) {
+      throw new Error(data.error || 'Update failed');
     }
 
     _closeEditMeetingModal();
@@ -624,6 +649,9 @@ document.getElementById('edit-meeting-save-btn')?.addEventListener('click', _han
 /* ── Cancel Meeting ── */
 
 async function _handleCancel(meetingId) {
+  const actionKey = `cancel:${meetingId}`;
+  if (_inFlightMeetingActions.has(actionKey)) return;
+
   const confirmed = window.__unisyncConfirm
     ? await window.__unisyncConfirm({
         title: 'Cancel Meeting',
@@ -633,11 +661,21 @@ async function _handleCancel(meetingId) {
       })
     : confirm('Are you sure you want to cancel this meeting? All participants will be notified.');
   if (!confirmed) return;
+
+  _inFlightMeetingActions.add(actionKey);
   try {
     await _callMeetingApi('/api/meetings/cancel', { meetingId });
     _showToast?.('Meeting cancelled.', 'info');
   } catch (err) {
-    _showToast?.('Failed to cancel: ' + err.message, 'error');
+    const kind = classifyError(err);
+    const msg = kind === 'AUTH_EXPIRED'
+      ? 'Your session has expired. Please sign in again.'
+      : kind === 'NETWORK_OFFLINE'
+        ? err.message
+        : `Failed to cancel: ${err.message}`;
+    _showToast?.(msg, 'error');
+  } finally {
+    _inFlightMeetingActions.delete(actionKey);
   }
 }
 
@@ -651,6 +689,7 @@ function _wireScheduleMeetingBtn() {
 export function openMeetingCreationModal() {
   const modal = document.getElementById('meeting-creation-modal');
   if (!modal) return;
+  _pendingCreateRequestId = generateClientRequestId();
   _resetMeetingModal();
   _updateModalGmailIndicator();
   modal.classList.remove('hidden');
@@ -899,16 +938,24 @@ async function _handleCreateMeeting() {
       durationMins: duration,
       location,
       notes,
-      meetingType: type
+      meetingType: type,
+      clientRequestId: _pendingCreateRequestId || generateClientRequestId()
     };
 
     await _callMeetingApi('/api/meetings/create', { meetingData });
 
+    _pendingCreateRequestId = null;
     _closeMeetingModal();
     _showToast?.(`✅ Meeting "${title}" created! Invites sent.`, 'success');
   } catch (err) {
     console.error('createMeeting failed:', err);
-    _showToast?.('Failed to create meeting: ' + err.message, 'error');
+    const kind = classifyError(err);
+    const msg = kind === 'AUTH_EXPIRED'
+      ? 'Your session has expired. Please sign in again.'
+      : kind === 'NETWORK_OFFLINE'
+        ? err.message
+        : `Failed to create meeting: ${err.message}`;
+    _showToast?.(msg, 'error');
   } finally {
     if (confirmBtn) { confirmBtn.disabled = false; confirmBtn.textContent = '✅ Send Invitations'; }
   }

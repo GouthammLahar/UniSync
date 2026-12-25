@@ -1,11 +1,26 @@
 import { initializeApp } from 'firebase/app';
-import { getFirestore, connectFirestoreEmulator, collection, doc, setDoc, getDocs, getDoc, updateDoc, deleteDoc } from 'firebase/firestore';
+import {
+  initializeFirestore, getFirestore, persistentLocalCache, persistentMultipleTabManager,
+  connectFirestoreEmulator, collection, doc, setDoc, getDocs, getDoc, updateDoc, deleteDoc
+} from 'firebase/firestore';
 import { getAuth, connectAuthEmulator, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from 'firebase/auth';
 import { firebaseConfig } from './config.js?v=10';
 import { checkStudentBusy, timeToMinutes } from './schedule-utils.js?v=10';
+import { assertOnline, classifyError, createOfflineError } from './network-utils.js';
 
 const app = initializeApp(firebaseConfig);
-export const db = getFirestore(app);
+
+function initDb(firebaseApp) {
+  try {
+    return initializeFirestore(firebaseApp, {
+      localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() })
+    });
+  } catch {
+    return getFirestore(firebaseApp);
+  }
+}
+
+export const db = initDb(app);
 export const auth = getAuth(app);
 
 // Local-only emulator connection: tree-shaken out of production builds by Vite.
@@ -39,13 +54,15 @@ export async function getUserGroups() {
   if (groupIds.length === 0) return [];
   
   const groups = [];
+  let hasCachedData = false;
   for (const gid of groupIds) {
     try {
       const gSnap = await getDoc(doc(db, "groups", gid));
+      if (gSnap.metadata?.fromCache) hasCachedData = true;
       if (gSnap.exists()) {
-        groups.push({ id: gSnap.id, ...gSnap.data() });
-      } else {
-        // Group was deleted by admin! Clean up user's array automatically
+        groups.push({ id: gSnap.id, ...gSnap.data(), _fromCache: Boolean(gSnap.metadata?.fromCache) });
+      } else if (!gSnap.metadata?.fromCache) {
+        // Group was deleted by admin (confirmed by server) — clean up user's array
         leaveGroup(gid).catch(e => console.error("Failed auto-cleanup", e));
       }
     } catch (err) {
@@ -57,6 +74,7 @@ export async function getUserGroups() {
       }
     }
   }
+  groups._fromCache = hasCachedData || Boolean(userSnap.metadata?.fromCache);
   return groups;
 }
 
@@ -95,19 +113,40 @@ export function validateJoinCode(raw) {
 
 async function callGroupsApi(payload) {
   if (!auth.currentUser) throw new Error('Not authenticated');
-  const idToken = await auth.currentUser.getIdToken();
-  const resp = await fetch('/api/groups', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${idToken}`
-    },
-    body: JSON.stringify(payload)
-  });
+  assertOnline('You are offline. Squad changes require an internet connection.');
+
+  let idToken;
+  try {
+    idToken = await auth.currentUser.getIdToken();
+  } catch (err) {
+    if (classifyError(err) === 'NETWORK_OFFLINE') {
+      throw createOfflineError('Network unavailable while verifying your session. Please reconnect and retry.');
+    }
+    throw err;
+  }
+
+  let resp;
+  try {
+    resp = await fetch('/api/groups', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${idToken}`
+      },
+      body: JSON.stringify(payload)
+    });
+  } catch (err) {
+    if (classifyError(err) === 'NETWORK_OFFLINE') {
+      throw createOfflineError('Network connection lost. Please retry when back online.');
+    }
+    throw err;
+  }
 
   const data = await resp.json().catch(() => ({}));
   if (!resp.ok) {
-    throw new Error(data.error || 'Request failed');
+    const apiErr = new Error(data.error || 'Request failed');
+    if (resp.status === 401) apiErr.code = 'UNAUTHENTICATED';
+    throw apiErr;
   }
   return data;
 }
@@ -156,6 +195,7 @@ export async function joinGroup(code) {
 }
 
 export async function leaveGroup(groupId) {
+  assertOnline('You are offline. Reconnect before leaving a squad.');
   const uid = auth.currentUser.uid;
   // 1. Remove from local user array
   const userRef = doc(db, "users", uid);
@@ -173,6 +213,7 @@ export async function leaveGroup(groupId) {
    GROUP ADMIN POWERS
 ========================================================= */
 export async function renameGroup(groupId, newName) {
+  assertOnline('You are offline. Reconnect to rename this squad.');
   await updateDoc(doc(db, "groups", groupId), { name: newName });
 }
 
@@ -182,6 +223,7 @@ export async function regenerateGroupCode(groupId) {
 }
 
 export async function kickMember(groupId, memberUid) {
+  assertOnline('You are offline. Reconnect to remove a member.');
   await deleteDoc(doc(db, "groups", groupId, "members", memberUid)).catch(()=>{});
   await deleteDoc(doc(db, "groups", groupId, "schedules", memberUid)).catch(()=>{});
 }
@@ -208,6 +250,7 @@ export async function getGroupMemberCount(groupId) {
 }
 
 export async function updateGroupProfile(groupId, name, nicknamesArray) {
+  assertOnline('You are offline. Reconnect to save profile changes.');
   const uid = auth.currentUser.uid;
   const userRef = doc(db, "groups", groupId, "members", uid);
   const cleanName = String(name || '').trim();
@@ -224,6 +267,7 @@ export async function updateGroupProfile(groupId, name, nicknamesArray) {
 }
 
 export async function saveGroupSchedule(groupId, scheduleData) {
+  assertOnline('You are offline. Your timetable changes are still in the editor — reconnect and save again.');
   const uid = auth.currentUser.uid;
   await setDoc(doc(db, "groups", groupId, "schedules", uid), {
     schedule: scheduleData,
@@ -234,10 +278,12 @@ export async function saveGroupSchedule(groupId, scheduleData) {
 
 export async function getFriendSchedule(groupId, friendUid) {
   const snap = await getDoc(doc(db, "groups", groupId, "schedules", friendUid));
-  return snap.exists() ? snap.data() : null;
+  if (!snap.exists()) return null;
+  return { ...snap.data(), _fromCache: Boolean(snap.metadata?.fromCache) };
 }
 
 export async function deleteGroupSchedule(groupId) {
+  assertOnline('You are offline. Reconnect before deleting your timetable.');
   const uid = auth.currentUser.uid;
   await deleteDoc(doc(db, "groups", groupId, "schedules", uid));
 }

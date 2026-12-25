@@ -8,10 +8,13 @@
     "build": "vite build",
     "preview": "vite preview",
     "lint": "eslint .",
-    "test": "node --test tests/*.test.js"
+    "test": "node --test tests/schedule.test.js tests/security.test.js",
+    "test:rules": "firebase emulators:exec --only auth,firestore \"node --test tests/firestore.rules.test.js\"",
+    "emulators:start": "firebase emulators:start --only auth,firestore"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@firebase/rules-unit-testing": "^3.0.4",
     "eslint": "^10.16.0",
     "globals": "^17.15.0",
     "prettier": "^3.10.2",

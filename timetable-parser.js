@@ -23,7 +23,6 @@
  *   - Timing column is detected automatically (contains HH:MM patterns).
  *   - Student ID is scanned from any row above the header row.
  */
-import * as XLSX from 'xlsx';
 
 export const LPU_SLOTS = [
   "09:30 - 10:20",
@@ -462,8 +461,9 @@ export function parseLpuExcel(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
 
-    reader.onload = (e) => {
+    reader.onload = async (e) => {
       try {
+        const XLSX     = await import('xlsx');
         const data     = new Uint8Array(e.target.result);
         const workbook = XLSX.read(data, { type: 'array', cellText: true, cellDates: false });
 

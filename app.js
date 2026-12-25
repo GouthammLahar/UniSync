@@ -7,7 +7,6 @@ import {
   getFriendSchedule, getAllGroupStudents, searchGroupFriends, getGroupSquadStatus, getGroupMemberCount,
   checkCodeAvailability
 } from './db.js?v=10';
-import { parseLpuExcel } from './timetable-parser.js?v=10';
 import {
   normaliseTime,
   timeToMinutes,
@@ -1663,6 +1662,7 @@ document.addEventListener('DOMContentLoaded', () => {
     previewPanel.classList.add('hidden');
 
     try {
+      const { parseLpuExcel } = await import('./timetable-parser.js?v=10');
       const result = await parseLpuExcel(file);
       if (!result.classes || result.classes.length === 0) {
         timetableStatusText.innerText = 'No classes found in the file. Please check format.';

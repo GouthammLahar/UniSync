@@ -8,6 +8,13 @@ export default defineConfig({
       input: {
         main: path.resolve(process.cwd(), 'index.html'),
         privacy: path.resolve(process.cwd(), 'privacy.html')
+      },
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules/firebase') || id.includes('node_modules/@firebase')) {
+            return 'firebase-vendor';
+          }
+        }
       }
     }
   },

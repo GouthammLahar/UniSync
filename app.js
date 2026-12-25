@@ -2,7 +2,7 @@ import { inject, pageview } from '@vercel/analytics';
 import { 
   auth, loginWithGoogle, logoutUser, onAuthChange,
   createGroup, joinGroup, leaveGroup, getUserGroups,
-  deleteGroup, kickMember,
+  deleteGroup, kickMember, regenerateGroupCode,
   getGroupProfile, updateGroupProfile, saveGroupSchedule, deleteGroupSchedule,
   getFriendSchedule, getAllGroupStudents, searchGroupFriends, getGroupSquadStatus, getGroupMemberCount,
   checkCodeAvailability
@@ -473,11 +473,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 ${inClassNow ? '<span class="now-badge">NOW</span>' : ''}
               </div>
               <div class="slot-details-col">
-                <div class="slot-subject">${data.subject || 'Class'}</div>
+                <div class="slot-subject">${escapeHtml(data.subject || 'Class')}</div>
                 <div class="slot-meta">
-                  <span class="type-badge type-${data.type || 'L'}">${data.typeLabel || 'Lecture'}</span>
-                  ${data.room ? `<span>📍 ${data.room}</span>` : ''}
-                  ${data.batch ? `<span>${data.batch}</span>` : ''}
+                  <span class="type-badge type-${escapeHtml(data.type || 'L')}">${escapeHtml(data.typeLabel || 'Lecture')}</span>
+                  ${data.room ? `<span>📍 ${escapeHtml(data.room)}</span>` : ''}
+                  ${data.batch ? `<span>${escapeHtml(data.batch)}</span>` : ''}
                 </div>
               </div>
             `;
@@ -726,6 +726,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
   window.__unisyncToast = showToast;
   window.__unisyncConfirm = showConfirmDialog;
+
+  function escapeHtml(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
 
   function friendlyFirebaseError(err, fallback = 'Something went wrong. Please try again.') {
     console.error('[UniSync Error]', err);
@@ -2423,6 +2432,17 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
+  // Enter-key submission for squad create & join inputs
+  document.getElementById('create-group-name')?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); createGroupBtn?.click(); }
+  });
+  createCodeInput?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); createGroupBtn?.click(); }
+  });
+  document.getElementById('join-group-code')?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); joinGroupBtn?.click(); }
+  });
+
   async function renderGroupsDashboard() {
     const grid = document.getElementById('my-groups-grid');
     if (!grid) return;
@@ -2441,11 +2461,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
       const card = document.createElement('div');
       card.className = 'group-card';
+      const safeName = escapeHtml(group.name);
+      const safeCode = escapeHtml(group.code);
       card.innerHTML = `
         <div class="group-card-header">
-          <div class="group-avatar">${group.name.substring(0,1).toUpperCase()}</div>
+          <div class="group-avatar">${escapeHtml(group.name.substring(0, 1).toUpperCase())}</div>
           <div style="flex:1;">
-            <h3 style="font-size:1.15rem; margin-bottom:2px;">${group.name}</h3>
+            <h3 style="font-size:1.15rem; margin-bottom:2px;">${safeName}</h3>
             <span class="role-badge ${isAdmin ? 'admin' : 'member'}">${isAdmin ? '● Admin' : 'Member'}</span>
           </div>
         </div>
@@ -2456,13 +2478,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
         <div class="group-invite-code">
           <span class="code-label">Invite Code</span>
-          <span class="code-value">${group.code}</span>
+          <span class="code-value" id="group-code-val-${group.id}">${safeCode}</span>
+          <button type="button" class="btn-secondary btn-sm copy-group-code-btn" data-code="${safeCode}" aria-label="Copy invite code ${safeCode}" style="padding:2px 8px; font-size:0.75rem; margin-left:auto;">Copy</button>
         </div>
 
         <div style="display:flex; flex-direction:column; gap:8px; margin-top:auto;">
           <button class="btn-primary btn-sm dashboard-chat-btn" data-id="${group.id}">💬 Squad Chat</button>
           ${isAdmin ? `
             <button class="btn-secondary btn-sm manage-members-btn" data-id="${group.id}">👥 Manage Members</button>
+            <button class="btn-secondary btn-sm regenerate-code-btn" data-id="${group.id}">🔄 Regenerate Code</button>
             <button class="btn-secondary btn-sm dashboard-delete-btn" data-id="${group.id}" style="color:var(--terracotta); border-color:var(--terracotta);">Delete Squad</button>
           ` : `
             <button class="btn-secondary btn-sm dashboard-leave-btn" data-id="${group.id}" style="color:var(--terracotta); border-color:var(--terracotta);">Leave Squad</button>
@@ -2473,6 +2497,46 @@ document.addEventListener('DOMContentLoaded', () => {
       `;
       grid.appendChild(card);
     }
+
+    // Copy invite code buttons
+    document.querySelectorAll('.copy-group-code-btn').forEach(b => {
+      b.addEventListener('click', async () => {
+        const code = b.getAttribute('data-code') || '';
+        try {
+          await navigator.clipboard.writeText(code);
+          showToast(`Invite code "${code}" copied!`, 'success');
+        } catch {
+          showToast(`Invite code: ${code}`, 'info');
+        }
+      });
+    });
+
+    // Regenerate invite code buttons (Admin)
+    document.querySelectorAll('.regenerate-code-btn').forEach(b => {
+      b.addEventListener('click', async (e) => {
+        const gid = e.currentTarget.getAttribute('data-id');
+        if (!gid) return;
+        const confirmed = await showConfirmDialog({
+          title: 'Regenerate Invite Code',
+          message: 'Generate a new invite code for this squad? Existing members stay in the squad.',
+          confirmText: 'Regenerate'
+        });
+        if (!confirmed) return;
+        const btn = e.currentTarget;
+        btn.disabled = true;
+        btn.textContent = 'Regenerating…';
+        try {
+          const newCode = await regenerateGroupCode(gid);
+          showToast(`New invite code: ${newCode}`, 'success');
+          await reloadAllUserGroups();
+        } catch (err) {
+          showToast(err.message || 'Failed to regenerate code', 'danger');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = '🔄 Regenerate Code';
+        }
+      });
+    });
 
     // Attach leave / delete / manage / chat listeners
     document.querySelectorAll('.dashboard-chat-btn').forEach(b => {
@@ -2525,9 +2589,9 @@ document.addEventListener('DOMContentLoaded', () => {
             <div style="font-weight:700; font-size:0.8rem; margin-bottom:8px; text-transform:uppercase; color:var(--ink-muted);">Squad Members (${members.length})</div>
             ${members.map(m => `
               <div style="display:flex; justify-content:space-between; align-items:center; padding:6px 0; border-bottom:1px solid var(--border); font-size:0.84rem;">
-                <span>${m.name} ${m.id === auth.currentUser.uid ? '<strong>(You)</strong>' : ''}</span>
+                <span>${escapeHtml(m.name)} ${m.id === auth.currentUser.uid ? '<strong>(You)</strong>' : ''}</span>
                 ${m.id !== auth.currentUser.uid ? `
-                  <button class="kick-member-btn" data-group="${gid}" data-uid="${m.id}" data-name="${m.name}" style="background:none; border:none; color:var(--terracotta); font-size:0.75rem; cursor:pointer;">Remove</button>
+                  <button class="kick-member-btn" data-group="${gid}" data-uid="${m.id}" data-name="${escapeHtml(m.name)}" style="background:none; border:none; color:var(--terracotta); font-size:0.75rem; cursor:pointer;">Remove</button>
                 ` : ''}
               </div>
             `).join('')}

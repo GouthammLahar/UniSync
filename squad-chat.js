@@ -22,6 +22,7 @@ let _activeGroupMetaGetter = null;
 let _unsubscribeListener = null;
 let _currentChatGroupId = null;
 let _lastSentTime = 0;
+let _squadChatInitialized = false;
 const SEND_COOLDOWN_MS = 1500; // 1.5s client-side cooldown against spam/double-clicks
 const MAX_MESSAGE_LENGTH = 500;
 
@@ -43,6 +44,9 @@ let squadTitleEl = null;
 export function initSquadChat({ getActiveGroupId, getActiveGroupMeta }) {
   _activeGroupIdGetter = getActiveGroupId;
   _activeGroupMetaGetter = getActiveGroupMeta;
+
+  if (_squadChatInitialized) return;
+  _squadChatInitialized = true;
 
   messagesContainerEl = document.getElementById('squad-chat-messages');
   formEl = document.getElementById('squad-chat-form');

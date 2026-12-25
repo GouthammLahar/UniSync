@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport"
-    content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -67,7 +67,7 @@
       </div>
 
       <!-- ── CENTER: Public Nav (Logged Out) ── -->
-      <nav class="nav-links-wrap" id="public-nav-links">
+      <nav class="nav-links-wrap" id="public-nav-links" aria-label="Public navigation">
         <a href="#features" class="nav-link">Features</a>
         <a href="#how-it-works" class="nav-link">How It Works</a>
         <a href="#free-time-engine" class="nav-link">Free-Time Engine</a>
@@ -92,7 +92,7 @@
       </nav>
 
       <!-- ── CENTER: App Nav Rail (Logged In, Desktop) ── -->
-      <nav class="app-segmented-nav hidden" id="app-nav-links">
+      <nav class="app-segmented-nav hidden" id="app-nav-links" aria-label="Main navigation">
         <button class="nav-link active" data-target="dashboard-view">Workspace</button>
         <button class="nav-link" data-target="upload-view">My Timetable</button>
         <button class="nav-link" data-target="free-slots-view">Free Slots</button>
@@ -1741,7 +1741,7 @@
   </aside>
 
   <!-- ── TOAST NOTIFICATIONS (Doherty Threshold & Instant Feedback) ── -->
-  <div id="toast-container" class="toast-container"></div>
+  <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
 
   <!-- Application Module Entry Point -->
   <script type="module" src="./app.js?v=11"></script>

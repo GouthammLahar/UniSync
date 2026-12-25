@@ -9,6 +9,7 @@ import { auth } from './db.js?v=10';
 let _unsubNotif = null;
 let _currentNotifs = [];
 let _switchViewFn = null;
+let _notifBellWired = false;
 
 /**
  * Initialises the notification bell for the given user.
@@ -34,6 +35,8 @@ export function cleanupNotificationBell() {
 }
 
 function _wireNotifBell() {
+  if (_notifBellWired) return;
+  _notifBellWired = true;
   const bellBtn     = document.getElementById('notif-bell-btn');
   const dropdown    = document.getElementById('notif-dropdown');
   const markAllBtn  = document.getElementById('mark-all-read-btn');

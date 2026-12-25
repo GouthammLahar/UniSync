@@ -10,7 +10,7 @@
  *                               updates meeting, dispatches notifications, returns HTML
  */
 
-import { verifyToken, getAdminFirestore, sendFCMToTokens, getTokensForUsers } from '../_utils/admin.js';
+import { verifyToken, getAdminFirestore, sendFCMToTokens, getTokensForUsers, isAuthError } from '../_utils/admin.js';
 import { sendGmailMeetingResponse, sendGmailMeetingConfirmed, hashActionToken } from '../_utils/gmail.js';
 import { formatEmailDate, formatEmailTime12 } from '../_utils/email.js';
 
@@ -396,23 +396,38 @@ export default async function handler(req, res) {
     const db = getAdminFirestore();
     const FieldValue = (await import('firebase-admin/firestore')).FieldValue;
     const meetingRef = db.doc(`meetings/${meetingId}`);
-    const snap = await meetingRef.get();
 
-    if (!snap.exists) return res.status(404).json({ error: 'Meeting not found' });
-    const meeting = snap.data();
-    if (!meeting.participants.includes(uid)) return res.status(403).json({ error: 'Not a participant' });
+    const txResult = await db.runTransaction(async (tx) => {
+      const snap = await tx.get(meetingRef);
+      if (!snap.exists) return { errorStatus: 404, error: 'Meeting not found' };
 
-    const updatedResponses = { ...meeting.responses, [uid]: response };
-    const allAccepted = meeting.participants.every(p => updatedResponses[p] === 'accepted');
-    const newStatus = allAccepted ? 'confirmed' : meeting.status;
-    const statusTransitionToConfirmed = allAccepted && meeting.status !== 'confirmed';
+      const meeting = snap.data();
+      if (!Array.isArray(meeting.participants) || !meeting.participants.includes(uid)) {
+        return { errorStatus: 403, error: 'Not a participant' };
+      }
+      if (meeting.status === 'cancelled') {
+        return { errorStatus: 400, error: 'Cannot respond to a cancelled meeting' };
+      }
 
-    await meetingRef.update({
-      [`responses.${uid}`]: response,
-      status: newStatus,
-      updatedAt: FieldValue.serverTimestamp()
+      const updatedResponses = { ...(meeting.responses || {}), [uid]: response };
+      const allAccepted = meeting.participants.every(p => updatedResponses[p] === 'accepted');
+      const newStatus = allAccepted ? 'confirmed' : meeting.status;
+      const statusTransitionToConfirmed = allAccepted && meeting.status !== 'confirmed';
+
+      tx.update(meetingRef, {
+        [`responses.${uid}`]: response,
+        status: newStatus,
+        updatedAt: FieldValue.serverTimestamp()
+      });
+
+      return { ok: true, meeting, allAccepted, newStatus, statusTransitionToConfirmed };
     });
 
+    if (txResult.errorStatus) {
+      return res.status(txResult.errorStatus).json({ error: txResult.error });
+    }
+
+    const { meeting, allAccepted, newStatus, statusTransitionToConfirmed } = txResult;
     const participantNames = meeting.participantNames || {};
     const myName = participantNames[uid] || decoded.name || 'A participant';
 
@@ -421,6 +436,6 @@ export default async function handler(req, res) {
     return res.status(200).json({ success: true, allAccepted, newStatus });
   } catch (err) {
     console.error('respond meeting error:', err);
-    return res.status(err.message.includes('token') ? 401 : 500).json({ error: err.message });
+    return res.status(isAuthError(err) ? 401 : 500).json({ error: err.message });
   }
 }

@@ -7,16 +7,14 @@
 import { getAdminFirestore, sendFCMToTokens, getTokensForUsers } from '../_utils/admin.js';
 import { sendGmailMeetingReminder } from '../_utils/gmail.js';
 
-// Secret to verify this is a Vercel Cron call (optional but recommended)
+// Secret to verify this is an authorized Cron call (required)
 const CRON_SECRET = process.env.CRON_SECRET;
 
 export default async function handler(req, res) {
-  // Verify cron authorization
-  if (CRON_SECRET) {
-    const authHeader = req.headers['authorization'] || '';
-    if (authHeader !== `Bearer ${CRON_SECRET}`) {
-      return res.status(401).json({ error: 'Unauthorized' });
-    }
+  // Verify cron authorization (fail closed if CRON_SECRET is unset)
+  const authHeader = req.headers['authorization'] || '';
+  if (!CRON_SECRET || authHeader !== `Bearer ${CRON_SECRET}`) {
+    return res.status(401).json({ error: 'Unauthorized' });
   }
 
   try {
@@ -54,7 +52,10 @@ export default async function handler(req, res) {
 
       if (!shouldRemind) continue;
 
-      const participants = meeting.participants || [];
+      const participants = (meeting.participants || []).filter(
+        pid => meeting.responses?.[pid] !== 'rejected'
+      );
+      if (participants.length === 0) continue;
       const nearestWindow = reminderWindows.find(w => diffMins >= (w - 3) && diffMins <= (w + 3));
 
       // Create in-app reminder notifications for all participants

@@ -56,7 +56,20 @@ export async function verifyToken(req) {
   }
   const { getAuth } = await import('firebase-admin/auth');
   getAdminApp();
-  return getAuth().verifyIdToken(token);
+  try {
+    return await getAuth().verifyIdToken(token);
+  } catch (err) {
+    err.code = err.code || 'INVALID_TOKEN';
+    throw err;
+  }
+}
+
+/**
+ * Returns true if an error was thrown by Firebase token verification.
+ */
+export function isAuthError(err) {
+  const code = String(err?.code || '');
+  return code === 'NO_TOKEN' || code === 'INVALID_TOKEN' || code.startsWith('auth/');
 }
 
 /**
@@ -96,8 +109,10 @@ export async function getTokensForUsers(uids) {
   for (const uid of uids) {
     const snap = await db.doc(`fcmTokens/${uid}_web`).get();
     if (snap.exists) {
-      const t = snap.data().token;
-      if (t) tokens.push(t);
+      const data = snap.data();
+      if (data?.userId === uid && data?.token) {
+        tokens.push(data.token);
+      }
     }
   }
   return tokens;

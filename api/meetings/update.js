@@ -4,7 +4,7 @@
  * Body: { meetingId, updates: { title?, description?, date?, startTime?, endTime?, durationMins?, location?, notes? } }
  */
 
-import { verifyToken, getAdminFirestore, sendFCMToTokens, getTokensForUsers } from '../_utils/admin.js';
+import { verifyToken, getAdminFirestore, sendFCMToTokens, getTokensForUsers, isAuthError } from '../_utils/admin.js';
 import { sendGmailMeetingUpdated } from '../_utils/gmail.js';
 
 const ALLOWED_FIELDS = ['title', 'description', 'date', 'startTime', 'endTime', 'durationMins', 'location', 'notes'];
@@ -33,8 +33,35 @@ export default async function handler(req, res) {
     if (Object.keys(sanitizedUpdates).length === 0) {
       return res.status(400).json({ error: 'No valid updatable fields provided' });
     }
-    if (sanitizedUpdates.title !== undefined && !sanitizedUpdates.title) {
-      return res.status(400).json({ error: 'Meeting title cannot be empty' });
+    if (sanitizedUpdates.title !== undefined) {
+      if (!sanitizedUpdates.title || String(sanitizedUpdates.title).length > 120) {
+        return res.status(400).json({ error: 'Meeting title must be 1–120 characters' });
+      }
+    }
+    if (sanitizedUpdates.date !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(String(sanitizedUpdates.date))) {
+      return res.status(400).json({ error: 'Valid date (YYYY-MM-DD) is required' });
+    }
+    if (sanitizedUpdates.startTime !== undefined && !/^([01]\d|2[0-3]):[0-5]\d$/.test(String(sanitizedUpdates.startTime))) {
+      return res.status(400).json({ error: 'Valid startTime (HH:MM) is required' });
+    }
+    if (sanitizedUpdates.endTime !== undefined && !/^([01]\d|2[0-3]):[0-5]\d$/.test(String(sanitizedUpdates.endTime))) {
+      return res.status(400).json({ error: 'Valid endTime (HH:MM) is required' });
+    }
+    if (sanitizedUpdates.description !== undefined) {
+      sanitizedUpdates.description = String(sanitizedUpdates.description).slice(0, 1000);
+    }
+    if (sanitizedUpdates.notes !== undefined) {
+      sanitizedUpdates.notes = String(sanitizedUpdates.notes).slice(0, 1000);
+    }
+    if (sanitizedUpdates.location !== undefined) {
+      sanitizedUpdates.location = String(sanitizedUpdates.location).slice(0, 200);
+    }
+    if (sanitizedUpdates.durationMins !== undefined) {
+      const mins = Number(sanitizedUpdates.durationMins);
+      if (!Number.isFinite(mins) || mins <= 0 || mins > 1440) {
+        return res.status(400).json({ error: 'durationMins must be between 1 and 1440' });
+      }
+      sanitizedUpdates.durationMins = mins;
     }
 
     const db = getAdminFirestore();
@@ -155,6 +182,6 @@ export default async function handler(req, res) {
     });
   } catch (err) {
     console.error('update meeting error:', err);
-    return res.status(err.message?.includes('token') ? 401 : 500).json({ error: err.message });
+    return res.status(isAuthError(err) ? 401 : 500).json({ error: err.message });
   }
 }

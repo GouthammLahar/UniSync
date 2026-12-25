@@ -21,6 +21,11 @@ import { initAssistant, toggleAssistantFab, closeAssistantDrawer } from './assis
 import { initSquadChat, switchSquadSubtab, openSquadChat, closeSquadChatListener } from './squad-chat.js?v=10';
 import { registerServiceWorker } from './fcm.js?v=10';
 import { classifyError, isNavigatorOnline } from './network-utils.js';
+import {
+  DEFAULT_INSTITUTION_ID,
+  getInstitutionConfig,
+  parseTimetableForInstitution
+} from './institution-config.js';
 
 // Initialize Vercel Web Analytics exactly once
 inject();
@@ -1651,23 +1656,43 @@ document.addEventListener('DOMContentLoaded', () => {
   fileDropArea?.addEventListener('click', (e) => { if (e.target !== fileInput) fileInput.click(); });
   fileInput?.addEventListener('change', () => { if (fileInput.files[0]) handleExcelFile(fileInput.files[0]); });
 
-  async function handleExcelFile(file) {
-    if (!file.name.endsWith('.xlsx') && !file.name.endsWith('.xls')) {
-      showToast('Please upload an Excel (.xlsx or .xls) file.', 'danger');
-      return;
+  const institutionSelect = document.getElementById('upload-institution-select');
+  const excelFormatHint = document.getElementById('excel-format-hint');
+  let selectedInstitutionId = localStorage.getItem('unisync_institution_id') || DEFAULT_INSTITUTION_ID;
+
+  function syncInstitutionUploadUI(instId) {
+    const cfg = getInstitutionConfig(instId);
+    selectedInstitutionId = cfg.id;
+    if (institutionSelect) institutionSelect.value = cfg.id;
+    if (excelFormatHint) {
+      excelFormatHint.textContent = cfg.supportsExcelImport
+        ? `Supported format: ${cfg.importLabel} with Day columns, Timing, Course, Room, and Type.`
+        : `Automated spreadsheet import is not yet available for ${cfg.name}. Use "+ Add Class Manually" above or the Table Editor below.`;
     }
+    if (fileDropArea) {
+      fileDropArea.classList.toggle('hidden', !cfg.supportsExcelImport);
+    }
+  }
+
+  syncInstitutionUploadUI(selectedInstitutionId);
+  institutionSelect?.addEventListener('change', (e) => {
+    const nextId = e.target.value || DEFAULT_INSTITUTION_ID;
+    localStorage.setItem('unisync_institution_id', nextId);
+    syncInstitutionUploadUI(nextId);
+  });
+
+  async function handleExcelFile(file) {
     fileDropArea.classList.add('hidden');
     uploadStatus.classList.remove('hidden');
-    timetableStatusText.innerText = 'Parsing Excel timetable…';
+    timetableStatusText.innerText = 'Parsing timetable…';
     previewPanel.classList.add('hidden');
 
     try {
-      const { parseLpuExcel } = await import('./timetable-parser.js?v=10');
-      const result = await parseLpuExcel(file);
+      const result = await parseTimetableForInstitution(selectedInstitutionId, file);
       if (!result.classes || result.classes.length === 0) {
         timetableStatusText.innerText = 'No classes found in the file. Please check format.';
         uploadStatus.style.color = 'var(--terracotta)';
-        fileDropArea.classList.remove('hidden');
+        syncInstitutionUploadUI(selectedInstitutionId);
         return;
       }
       renderEditablePreviewTable(result.classes);
@@ -1676,7 +1701,7 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch (err) {
       timetableStatusText.innerText = 'Parse error: ' + err.message;
       uploadStatus.style.color = 'var(--terracotta)';
-      fileDropArea.classList.remove('hidden');
+      syncInstitutionUploadUI(selectedInstitutionId);
     }
   }
 

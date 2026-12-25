@@ -760,6 +760,14 @@
         <div id="upload-form" class="hidden"
           style="margin-bottom:var(--space-8); padding-bottom:var(--space-6); border-bottom:1px solid var(--border);">
 
+          <div class="input-group" style="max-width:420px; margin-bottom:var(--space-4);">
+            <label for="upload-institution-select">University / Timetable Format</label>
+            <select id="upload-institution-select">
+              <option value="lpu">Lovely Professional University (LPU) — Excel (.xlsx/.xls)</option>
+              <option value="other">Other University — Manual Class Builder</option>
+            </select>
+          </div>
+
           <!-- Excel Drop Zone -->
           <div id="tab-panel-excel" class="tab-panel">
             <div class="file-drop-area" id="file-drop-area">
@@ -769,7 +777,7 @@
               <input type="file" id="timetable-file"
                 accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" />
             </div>
-            <p class="excel-format-hint">Supported format: LPU <code>.xlsx</code> timetable with Day columns, Timing, Course, Room, and Type.</p>
+            <p class="excel-format-hint" id="excel-format-hint">Supported format: LPU <code>.xlsx</code> timetable with Day columns, Timing, Course, Room, and Type.</p>
           </div>
 
           <!-- Parsing Status Spinner -->

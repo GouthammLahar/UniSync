@@ -162,29 +162,46 @@ test('E2E: Authenticated Auth -> Squad -> Profile/Timetable -> Chat -> Meetings 
   await assert.rejects(getDoc(doc(outsider.db, 'groups', groupId)));
   await assert.rejects(getDoc(doc(outsider.db, 'groups', groupId, 'schedules', aliceUid)));
 
-  // 7. Meeting creation, RSVP, reading, and cancellation via /api/meetings/* + Client SDK
+  // 7. Meeting creation, idempotent retry, RSVP, reading, and cancellation via /api/meetings/* + Client SDK
+  const clientRequestId = `e2e-req-${suffix}`;
+  const meetPayload = {
+    meetingData: {
+      title: 'E2E Study Sync',
+      date: '2026-12-30',
+      startTime: '14:00',
+      endTime: '15:00',
+      groupId,
+      participants: [aliceUid, bobUid],
+      participantNames: { [aliceUid]: 'Alice E2E', [bobUid]: 'Bob E2E' },
+      meetingType: 'squad',
+      clientRequestId
+    }
+  };
   const meetCreateRes = createMockRes();
   await createMeetingHandler(
     {
       method: 'POST',
       headers: { authorization: `Bearer ${aliceToken}` },
-      body: {
-        meetingData: {
-          title: 'E2E Study Sync',
-          date: '2026-12-30',
-          startTime: '14:00',
-          endTime: '15:00',
-          groupId,
-          participants: [aliceUid, bobUid],
-          participantNames: { [aliceUid]: 'Alice E2E', [bobUid]: 'Bob E2E' },
-          meetingType: 'squad'
-        }
-      }
+      body: meetPayload
     },
     meetCreateRes
   );
   assert.equal(meetCreateRes.statusCode, 200);
   const meetingId = meetCreateRes.body.meetingId;
+
+  // Duplicate retry with same clientRequestId must return same meetingId
+  const meetRetryRes = createMockRes();
+  await createMeetingHandler(
+    {
+      method: 'POST',
+      headers: { authorization: `Bearer ${aliceToken}` },
+      body: meetPayload
+    },
+    meetRetryRes
+  );
+  assert.equal(meetRetryRes.statusCode, 200);
+  assert.equal(meetRetryRes.body.meetingId, meetingId);
+  assert.equal(meetRetryRes.body.deduplicated, true);
 
   const bobMeetSnap = await getDoc(doc(bob.db, 'meetings', meetingId));
   assert.ok(bobMeetSnap.exists());

@@ -3,7 +3,10 @@ import {
   initializeFirestore, getFirestore, persistentLocalCache, persistentMultipleTabManager,
   connectFirestoreEmulator, collection, doc, setDoc, getDocs, getDoc, updateDoc, deleteDoc
 } from 'firebase/firestore';
-import { getAuth, connectAuthEmulator, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from 'firebase/auth';
+import {
+  getAuth, connectAuthEmulator, GoogleAuthProvider,
+  signInWithPopup, signInWithRedirect, signOut, onAuthStateChanged
+} from 'firebase/auth';
 import { firebaseConfig } from './config.js?v=10';
 import { checkStudentBusy, timeToMinutes } from './schedule-utils.js?v=10';
 import { assertOnline, classifyError, createOfflineError } from './network-utils.js';
@@ -34,7 +37,14 @@ if (import.meta.env.DEV && import.meta.env.VITE_USE_EMULATORS === 'true') {
 ========================================================= */
 export async function loginWithGoogle() {
   const provider = new GoogleAuthProvider();
-  return signInWithPopup(auth, provider);
+  try {
+    return await signInWithPopup(auth, provider);
+  } catch (err) {
+    if (err?.code === 'auth/popup-blocked') {
+      return signInWithRedirect(auth, provider);
+    }
+    throw err;
+  }
 }
 export async function logoutUser() { return signOut(auth); }
 export function onAuthChange(callback) { return onAuthStateChanged(auth, callback); }

@@ -18,11 +18,18 @@ export function getAdminApp() {
     return _adminApp;
   }
 
+  const projectId = process.env.FIREBASE_ADMIN_PROJECT_ID || 'unisynclive';
   const privateKey = process.env.FIREBASE_ADMIN_PRIVATE_KEY?.replace(/\\n/g, '\n');
+  const useEmulator = Boolean(process.env.FIRESTORE_EMULATOR_HOST || process.env.FIREBASE_AUTH_EMULATOR_HOST);
+
+  if (useEmulator && !privateKey) {
+    _adminApp = initializeApp({ projectId });
+    return _adminApp;
+  }
 
   _adminApp = initializeApp({
     credential: cert({
-      projectId:   process.env.FIREBASE_ADMIN_PROJECT_ID   || 'unisynclive',
+      projectId,
       clientEmail: process.env.FIREBASE_ADMIN_CLIENT_EMAIL,
       privateKey
     })

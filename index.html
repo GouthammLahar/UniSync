@@ -763,21 +763,21 @@
           <div class="input-group" style="max-width:420px; margin-bottom:var(--space-4);">
             <label for="upload-institution-select">University / Timetable Format</label>
             <select id="upload-institution-select">
-              <option value="lpu">Lovely Professional University (LPU) — Excel (.xlsx/.xls)</option>
-              <option value="other">Other University — Manual Class Builder</option>
+              <option value="lpu">Lovely Professional University (LPU) — Excel (.xlsx) or .ics</option>
+              <option value="other">Other University — Universal Calendar (.ics) / Manual</option>
             </select>
           </div>
 
-          <!-- Excel Drop Zone -->
+          <!-- Excel / Calendar Drop Zone -->
           <div id="tab-panel-excel" class="tab-panel">
             <div class="file-drop-area" id="file-drop-area">
               <span class="drop-icon">📊</span>
-              <span class="drop-text">Drag &amp; drop your timetable file (.xlsx)<br><small
+              <span class="drop-text">Drag &amp; drop your timetable file (.xlsx or .ics)<br><small
                   style="color:var(--ink-muted);">or click to browse from device</small></span>
               <input type="file" id="timetable-file"
-                accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" />
+                accept=".xlsx,.xls,.ics,text/calendar,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" />
             </div>
-            <p class="excel-format-hint" id="excel-format-hint">Supported format: LPU <code>.xlsx</code> timetable with Day columns, Timing, Course, Room, and Type.</p>
+            <p class="excel-format-hint" id="excel-format-hint">Supported format: LPU <code>.xlsx</code> or universal <code>.ics</code> calendar export.</p>
           </div>
 
           <!-- Parsing Status Spinner -->

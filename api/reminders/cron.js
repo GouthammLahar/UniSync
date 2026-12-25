@@ -6,6 +6,7 @@
 
 import { getAdminFirestore, sendFCMToTokens, getTokensForUsers } from '../_utils/admin.js';
 import { sendGmailMeetingReminder } from '../_utils/gmail.js';
+import { computeMeetingStartUtcMs } from './_tz.js';
 
 // Secret to verify this is an authorized Cron call (required)
 const CRON_SECRET = process.env.CRON_SECRET;
@@ -39,13 +40,11 @@ export default async function handler(req, res) {
       const meeting = docSnap.data();
       const meetingId = docSnap.id;
 
-      // Parse meeting date+time in IST
-      const [y, mo, d] = (meeting.date || '').split('-').map(Number);
-      const [h, m] = (meeting.startTime || '00:00').split(':').map(Number);
-      if (!y || !mo || !d) continue;
+      // Parse meeting date+time using meeting.timezone (defaults to Asia/Kolkata for legacy records)
+      const meetingStartUtcMs = computeMeetingStartUtcMs(meeting.date, meeting.startTime, meeting.timezone);
+      if (meetingStartUtcMs === null) continue;
 
-      const meetingTimeIST = new Date(Date.UTC(y, mo - 1, d, h - 5, m - 30)); // Convert IST to UTC for comparison
-      const diffMins = (meetingTimeIST.getTime() - now.getTime()) / 60000;
+      const diffMins = (meetingStartUtcMs - now.getTime()) / 60000;
 
       // Check if the meeting falls within any reminder window (±3 min tolerance)
       const shouldRemind = reminderWindows.some(w => diffMins >= (w - 3) && diffMins <= (w + 3));

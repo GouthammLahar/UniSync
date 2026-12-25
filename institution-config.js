@@ -12,18 +12,20 @@ export const INSTITUTIONS = {
     name: 'Lovely Professional University (LPU)',
     shortName: 'LPU',
     defaultTimezone: 'Asia/Kolkata',
-    supportedImportFormats: ['.xlsx', '.xls'],
-    importLabel: 'LPU UMS Timetable (.xlsx / .xls)',
-    supportsExcelImport: true
+    supportedImportFormats: ['.xlsx', '.xls', '.ics'],
+    importLabel: 'LPU Excel (.xlsx/.xls) or iCalendar (.ics)',
+    supportsExcelImport: true,
+    supportsIcsImport: true
   },
   other: {
     id: 'other',
     name: 'Other University / Custom Schedule',
     shortName: 'Custom',
     defaultTimezone: 'UTC',
-    supportedImportFormats: [],
-    importLabel: 'Manual Timetable Builder (university-specific parsers coming soon)',
-    supportsExcelImport: false
+    supportedImportFormats: ['.ics'],
+    importLabel: 'Universal Calendar (.ics from Google, Apple, Outlook)',
+    supportsExcelImport: false,
+    supportsIcsImport: true
   }
 };
 
@@ -38,7 +40,7 @@ export function getInstitutionConfig(institutionId) {
 
 /**
  * Parses an uploaded timetable file using the adapter registered for `institutionId`.
- * Dynamically imports the institution parser so heavy dependencies (e.g. SheetJS)
+ * Dynamically imports the institution/calendar parser so heavy dependencies (e.g. SheetJS)
  * are never loaded until actually needed.
  */
 export async function parseTimetableForInstitution(institutionId, file, deps = {}) {
@@ -51,21 +53,31 @@ export async function parseTimetableForInstitution(institutionId, file, deps = {
     );
   }
 
-  if (!config.supportsExcelImport) {
+  const fileName = String(file?.name || '').toLowerCase();
+  const isIcs = fileName.endsWith('.ics');
+  const isExcel = fileName.endsWith('.xlsx') || fileName.endsWith('.xls');
+
+  if (isIcs && config.supportsIcsImport) {
+    const icsMod = deps.icsParser || await import('./ics-parser.js');
+    return icsMod.parseIcsFile(file, {
+      targetTimeZone: deps.targetTimeZone || undefined
+    });
+  }
+
+  if (isExcel && !config.supportsExcelImport) {
     throw new Error(
-      `Automated spreadsheet import is not yet available for ${config.name}. Please use the Manual Class Builder below to add your classes.`
+      `Automated Excel import is not yet available for ${config.name}. Please export your calendar as .ics or use the Manual Class Builder below.`
     );
   }
 
-  const fileName = String(file?.name || '').toLowerCase();
   const hasSupportedExt = config.supportedImportFormats.some(ext => fileName.endsWith(ext));
   if (!hasSupportedExt) {
     throw new Error(
-      `Unsupported file format for ${config.shortName}. Please upload ${config.supportedImportFormats.join(' or ')}.`
+      `Unsupported file format for ${config.shortName}. Please upload ${config.supportedImportFormats.join(', ')}.`
     );
   }
 
-  if (rawId === 'lpu') {
+  if (rawId === 'lpu' && isExcel) {
     const parserMod = deps.lpuParser || await import('./timetable-parser.js?v=10');
     return parserMod.parseLpuExcel(file);
   }

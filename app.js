@@ -1666,11 +1666,11 @@ document.addEventListener('DOMContentLoaded', () => {
     if (institutionSelect) institutionSelect.value = cfg.id;
     if (excelFormatHint) {
       excelFormatHint.textContent = cfg.supportsExcelImport
-        ? `Supported format: ${cfg.importLabel} with Day columns, Timing, Course, Room, and Type.`
-        : `Automated spreadsheet import is not yet available for ${cfg.name}. Use "+ Add Class Manually" above or the Table Editor below.`;
+        ? `Supported formats: ${cfg.importLabel}.`
+        : `Supported format: ${cfg.importLabel}. You can also use "+ Add Class Manually" above.`;
     }
     if (fileDropArea) {
-      fileDropArea.classList.toggle('hidden', !cfg.supportsExcelImport);
+      fileDropArea.classList.remove('hidden');
     }
   }
 
@@ -1698,6 +1698,13 @@ document.addEventListener('DOMContentLoaded', () => {
       renderEditablePreviewTable(result.classes);
       uploadStatus.classList.add('hidden');
       previewPanel.classList.remove('hidden');
+
+      if (result.stats) {
+        const parts = [`Imported ${result.stats.importedCount} slot(s)`];
+        if (result.stats.duplicateCount > 0) parts.push(`${result.stats.duplicateCount} duplicate(s) skipped`);
+        if (result.stats.skippedAllDayCount > 0) parts.push(`${result.stats.skippedAllDayCount} all-day event(s) skipped`);
+        showToast(parts.join(' · '), 'info');
+      }
     } catch (err) {
       timetableStatusText.innerText = 'Parse error: ' + err.message;
       uploadStatus.style.color = 'var(--terracotta)';
@@ -1724,6 +1731,19 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!candidateClasses || candidateClasses.length === 0) {
       showToast('Please add at least one valid class before saving.', 'danger');
       return;
+    }
+
+    const hasExistingSavedClasses = currentUserSchedule && Object.values(currentUserSchedule).some(
+      dayObj => dayObj && Object.keys(dayObj).length > 0
+    );
+    if (hasExistingSavedClasses && !document.getElementById('upload-form')?.classList.contains('hidden')) {
+      const okReplace = await showConfirmDialog({
+        title: 'Replace Existing Timetable?',
+        message: 'Saving this imported preview will replace your current saved timetable for this squad. Continue?',
+        confirmText: 'Replace & Save',
+        danger: false
+      });
+      if (!okReplace) return;
     }
 
     // 3. Validate entries, ignore completely empty rows, and build schedule object

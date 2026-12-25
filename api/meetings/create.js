@@ -6,6 +6,7 @@
 
 import { verifyToken, getAdminFirestore, sendFCMToTokens, getTokensForUsers, isAuthError } from '../_utils/admin.js';
 import { sendGmailMeetingInvites } from '../_utils/gmail.js';
+import { getSafeMeetingTimeZone } from '../reminders/_tz.js';
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
@@ -94,6 +95,7 @@ export default async function handler(req, res) {
       startTime,
       endTime,
       durationMins: Number(meetingData.durationMins) || 60,
+      timezone: getSafeMeetingTimeZone(meetingData.timezone),
       location: String(meetingData.location || '').trim().slice(0, 200),
       notes: String(meetingData.notes || '').trim().slice(0, 1000),
       meetingType: ['friend', 'squad', 'study', 'project', 'other'].includes(meetingData.meetingType) ? meetingData.meetingType : 'friend',

@@ -41,8 +41,19 @@ test('parseTimetableForInstitution routes LPU .xlsx to LPU parser and rejects un
 
   await assert.rejects(
     () => parseTimetableForInstitution('other', { name: 'schedule.xlsx' }, { lpuParser: mockParser }),
-    /Automated spreadsheet import is not yet available/
+    /Automated Excel import is not yet available/
   );
+
+  let icsCalled = false;
+  const mockIcsParser = {
+    async parseIcsFile(file) {
+      icsCalled = true;
+      return { studentId: '', classes: [{ subject: 'Math', fileName: file.name }], schedule: {} };
+    }
+  };
+  const icsOk = await parseTimetableForInstitution('other', { name: 'calendar.ics' }, { icsParser: mockIcsParser });
+  assert.equal(icsCalled, true);
+  assert.equal(icsOk.classes.length, 1);
 
   await assert.rejects(
     () => parseTimetableForInstitution('mit', { name: 'schedule.xlsx' }, { lpuParser: mockParser }),

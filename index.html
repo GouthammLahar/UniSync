@@ -26,7 +26,7 @@
   <meta http-equiv="Expires" content="0" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
     rel="stylesheet">
   <link rel="stylesheet" href="./style.css?v=13">
   <script type="importmap">
@@ -562,35 +562,55 @@
             </ul>
           </div>
           <div class="interactive-mockup">
-            <div class="mockup-tab-bar">
-              <span class="mockup-tab active">Excel Parse</span>
-              <span class="mockup-tab">Manual Edit</span>
+            <div class="mockup-tab-bar" role="tablist" aria-label="Import mode preview">
+              <button type="button" class="mockup-tab active" data-mockup-tab="excel" role="tab" aria-selected="true">Excel Parse</button>
+              <button type="button" class="mockup-tab" data-mockup-tab="manual" role="tab" aria-selected="false">Manual Edit</button>
             </div>
-            <div
+            <div id="mockup-panel-excel"
               style="background:var(--canvas); border-radius:var(--r-md); padding:16px; border:1px solid var(--border);">
               <div
-                style="display:flex; justify-content:space-between; margin-bottom:12px; font-size:0.78rem; font-weight:700; color:var(--ink-muted);">
+                style="display:flex; justify-content:space-between; gap:10px; margin-bottom:12px; font-size:0.78rem; font-weight:700; color:var(--ink-muted);">
                 <span>DAY &amp; TIME</span>
                 <span>SUBJECT</span>
                 <span>ROOM</span>
               </div>
               <div
-                style="display:flex; justify-content:space-between; padding:8px 0; border-top:1px solid var(--border); font-size:0.84rem;">
+                style="display:flex; justify-content:space-between; gap:10px; padding:8px 0; border-top:1px solid var(--border); font-size:0.84rem;">
                 <span>Mon • 08:30 – 09:20</span>
                 <strong>Data Structures</strong>
-                <span style="color:var(--forest);">📍 36-809</span>
+                <span style="color:var(--forest); white-space:nowrap;">36-809</span>
               </div>
               <div
-                style="display:flex; justify-content:space-between; padding:8px 0; border-top:1px solid var(--border); font-size:0.84rem;">
+                style="display:flex; justify-content:space-between; gap:10px; padding:8px 0; border-top:1px solid var(--border); font-size:0.84rem;">
                 <span>Mon • 10:20 – 11:10</span>
                 <strong>Algorithms</strong>
-                <span style="color:var(--forest);">📍 34-201</span>
+                <span style="color:var(--forest); white-space:nowrap;">34-201</span>
               </div>
               <div
-                style="display:flex; justify-content:space-between; padding:8px 0; border-top:1px solid var(--border); font-size:0.84rem;">
+                style="display:flex; justify-content:space-between; gap:10px; padding:8px 0; border-top:1px solid var(--border); font-size:0.84rem;">
                 <span>Mon • 13:40 – 15:20</span>
                 <strong>Operating Systems Lab</strong>
-                <span style="color:var(--forest);">📍 Lab 4</span>
+                <span style="color:var(--forest); white-space:nowrap;">Lab 4</span>
+              </div>
+            </div>
+            <div id="mockup-panel-manual" class="hidden"
+              style="background:var(--canvas); border-radius:var(--r-md); padding:16px; border:1px solid var(--border);">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                <strong style="font-size:0.86rem; color:var(--ink);">Quick Class Builder</strong>
+                <span style="font-size:0.72rem; color:var(--forest); font-weight:700;">+ Any University</span>
+              </div>
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; font-size:0.8rem;">
+                <div style="background:#fff; border:1px solid var(--border); border-radius:8px; padding:8px 10px;">
+                  <div style="font-size:0.68rem; color:var(--ink-muted); font-weight:700;">SUBJECT</div>
+                  <div style="font-weight:600; color:var(--ink);">CS204 Databases</div>
+                </div>
+                <div style="background:#fff; border:1px solid var(--border); border-radius:8px; padding:8px 10px;">
+                  <div style="font-size:0.68rem; color:var(--ink-muted); font-weight:700;">TIME WINDOW</div>
+                  <div style="font-weight:600; color:var(--ink);">Tue • 11:00 – 12:15</div>
+                </div>
+              </div>
+              <div style="margin-top:10px; font-size:0.76rem; color:var(--ink-secondary);">
+                Also supports universal <strong>.ics</strong> calendar exports from Google, Apple &amp; Outlook.
               </div>
             </div>
           </div>
@@ -740,7 +760,7 @@
 
 
     <!-- ====================================================
-           VIEW 1: PERSONAL STUDENT WORKSPACE / DASHBOARD
+           VIEW 1: PERSONAL STUDENT WORKSPACE / TODAY
       ==================================================== -->
     <section id="dashboard-view" class="view">
       <div class="dashboard-hero-banner">
@@ -748,13 +768,16 @@
           <h2 id="dash-greeting">Good day, Student</h2>
           <p id="dash-date-str">Loading campus date and active squad...</p>
         </div>
-        <div class="pulse-badge-card" id="dash-pulse-badge">
-          <div class="shared-pulse-dot" id="dash-pulse-dot"></div>
-          <div>
-            <strong id="dash-live-status-title" style="font-size:0.92rem; display:block;">Checking presence...</strong>
-            <span id="dash-live-status-sub" style="font-size:0.78rem; color:var(--ink-muted);">Updating live
-              schedule</span>
+        <div class="dashboard-hero-actions">
+          <div class="pulse-badge-card" id="dash-pulse-badge">
+            <div class="shared-pulse-dot" id="dash-pulse-dot"></div>
+            <div>
+              <strong id="dash-live-status-title" style="font-size:0.86rem; display:block;">Checking presence...</strong>
+              <span id="dash-live-status-sub" style="font-size:0.75rem; color:var(--ink-muted);">Updating live schedule</span>
+            </div>
           </div>
+          <button type="button" class="btn-primary btn-sm" id="dash-quick-add-class-btn">+ Add Class</button>
+          <button type="button" class="btn-secondary btn-sm" id="dash-quick-meeting-btn">Schedule Meeting</button>
         </div>
       </div>
 
@@ -769,44 +792,49 @@
           <span class="metric-val" id="metric-squad-count">0</span>
         </div>
         <div class="metric-box">
-          <span class="metric-label">Squad Free Right Now</span>
+          <span class="metric-label">Free Right Now</span>
           <span class="metric-val" id="metric-free-now" style="color:var(--forest);">0</span>
         </div>
-        <div class="metric-box">
-          <span class="metric-label">Squad Invite Code</span>
+        <div class="metric-box metric-box-code">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+            <span class="metric-label">Squad Invite Code</span>
+            <button type="button" class="metric-copy-btn" id="dash-copy-code-btn" title="Copy squad invite code">Copy</button>
+          </div>
           <span class="metric-val" id="metric-invite-code"
-            style="font-family:var(--font-mono); font-size:1.25rem;">—</span>
+            style="font-family:var(--font-mono); font-size:1.2rem;">—</span>
         </div>
       </div>
 
-      <!-- Today's Schedule Card -->
-      <div class="card">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:var(--space-4);">
-          <div>
-            <h3 style="font-size:1.25rem; margin-bottom:2px;">Today's Classes</h3>
-            <p style="font-size:0.82rem; color:var(--ink-muted);">Chronological periods for today</p>
+      <!-- 2-Column Workspace Grid -->
+      <div class="dashboard-main-grid">
+        <!-- Today's Schedule Card -->
+        <div class="card">
+          <div class="card-head-row">
+            <div>
+              <h3>Today's Schedule</h3>
+              <p>Chronological periods for today</p>
+            </div>
+            <button class="btn-secondary btn-sm" id="dash-view-full-timetable">Full Week &rarr;</button>
           </div>
-          <button class="btn-secondary btn-sm" id="dash-view-full-timetable">View Full Week &rarr;</button>
-        </div>
-        <div id="dash-today-schedule-list" class="slot-list">
-          <div class="empty-state" style="padding:2rem 1rem; text-align:center; color:var(--ink-muted);">
-            Loading today's classes...
+          <div id="dash-today-schedule-list" class="slot-list">
+            <div class="empty-state" style="padding:2rem 1rem; text-align:center; color:var(--ink-muted);">
+              Loading today's classes...
+            </div>
           </div>
         </div>
-      </div>
 
-      <!-- Squad Availability Right Now -->
-      <div class="card">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:var(--space-4);">
-          <div>
-            <h3 style="font-size:1.25rem; margin-bottom:2px;">Squad Members Right Now</h3>
-            <p style="font-size:0.82rem; color:var(--ink-muted);">Live presence across your campus squad</p>
+        <!-- Squad Availability Right Now -->
+        <div class="card">
+          <div class="card-head-row">
+            <div>
+              <h3>Squad Live Pulse</h3>
+              <p>Who is free or in class right now</p>
+            </div>
+            <button class="btn-primary btn-sm" id="dash-find-free-slots-btn">Find Free Time</button>
           </div>
-          <button class="btn-primary btn-sm" id="dash-find-free-slots-btn">Find Common Free Time</button>
-        </div>
-        <div id="dash-squad-presence-list"
-          style="display:grid; grid-template-columns:repeat(auto-fill, minmax(240px, 1fr)); gap:10px;">
-          <div style="color:var(--ink-muted); font-size:0.86rem;">Checking squad presence...</div>
+          <div id="dash-squad-presence-list" class="dash-presence-grid">
+            <div style="color:var(--ink-muted); font-size:0.86rem;">Checking squad presence...</div>
+          </div>
         </div>
       </div>
     </section>

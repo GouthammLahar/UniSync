@@ -279,7 +279,21 @@ document.addEventListener('DOMContentLoaded', () => {
     btn.addEventListener('click', doLogout);
   });
 
-  // ── FAQ ACCORDION (Landing Page) ───────────────────────────────────────────
+  // Landing Page Universal Ingestion Preview Tabs
+  document.querySelectorAll('.mockup-tab[data-mockup-tab]').forEach(tab => {
+    tab.addEventListener('click', () => {
+      const target = tab.getAttribute('data-mockup-tab');
+      document.querySelectorAll('.mockup-tab[data-mockup-tab]').forEach(t => {
+        const isActive = t.getAttribute('data-mockup-tab') === target;
+        t.classList.toggle('active', isActive);
+        t.setAttribute('aria-selected', String(isActive));
+      });
+      document.getElementById('mockup-panel-excel')?.classList.toggle('hidden', target !== 'excel');
+      document.getElementById('mockup-panel-manual')?.classList.toggle('hidden', target !== 'manual');
+    });
+  });
+
+  // FAQ Accordion (Landing Page)
   document.querySelectorAll('.faq-question').forEach(btn => {
     btn.addEventListener('click', () => {
       const item = btn.closest('.faq-item');
@@ -475,9 +489,27 @@ document.addEventListener('DOMContentLoaded', () => {
   const dashTodayList       = document.getElementById('dash-today-schedule-list');
   const dashSquadPresence   = document.getElementById('dash-squad-presence-list');
 
-  // Quick Dashboard Navigation
+  // Quick Dashboard Navigation & Actions
   document.getElementById('dash-view-full-timetable')?.addEventListener('click', () => switchView('upload-view'));
   document.getElementById('dash-find-free-slots-btn')?.addEventListener('click', () => switchView('free-slots-view'));
+  document.getElementById('dash-quick-add-class-btn')?.addEventListener('click', () => {
+    switchView('upload-view');
+    document.getElementById('open-manual-class-modal-btn')?.click();
+  });
+  document.getElementById('dash-quick-meeting-btn')?.addEventListener('click', () => {
+    switchView('meetings-view');
+    document.getElementById('schedule-meeting-btn')?.click();
+  });
+  document.getElementById('dash-copy-code-btn')?.addEventListener('click', async () => {
+    const code = activeGroupMeta?.code;
+    if (!code) return;
+    try {
+      await navigator.clipboard.writeText(code);
+      showToast(`Invite code "${code}" copied!`, 'success');
+    } catch {
+      showToast(`Invite code: ${code}`, 'info');
+    }
+  });
 
   async function renderDashboard() {
     if (!auth.currentUser || !activeGroupId) return;

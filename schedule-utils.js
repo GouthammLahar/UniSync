@@ -269,3 +269,91 @@ export function findCommonFreeSlots(students, day, options = {}) {
 
   return freeIntervals;
 }
+
+/**
+ * Merges validated imported class entries into an existing schedule map without
+ * overwriting existing classes. Detects duplicates by normalized day, startTime,
+ * endTime, and subject name.
+ */
+export function mergeTimetableSchedules(existingSchedule = {}, importedClasses = []) {
+  const mergedSchedule = {};
+  const seenKeys = new Set();
+  let preservedCount = 0;
+
+  for (const [day, slots] of Object.entries(existingSchedule || {})) {
+    if (!slots || typeof slots !== 'object') continue;
+    mergedSchedule[day] = {};
+    for (const [slotKey, data] of Object.entries(slots)) {
+      if (!data || data.status !== 'busy') continue;
+      const sTime = normaliseTime(data.startTime || '');
+      const eTime = normaliseTime(data.endTime || '');
+      const subj = String(data.subject || '').trim().toLowerCase();
+      mergedSchedule[day][slotKey] = { ...data };
+      if (sTime && eTime) {
+        seenKeys.add(`${day}|${sTime}|${eTime}|${subj}`);
+      }
+      preservedCount++;
+    }
+    if (Object.keys(mergedSchedule[day]).length === 0) {
+      delete mergedSchedule[day];
+    }
+  }
+
+  let addedCount = 0;
+  let duplicateCount = 0;
+  let invalidCount = 0;
+
+  for (const c of importedClasses || []) {
+    const subj = String(c?.subject || c?.courseCode || c?.course || c?.code || '').trim();
+    const sTime = normaliseTime(c?.startTime || c?.start || '');
+    const eTime = normaliseTime(c?.endTime || c?.end || '');
+    const day = String(c?.day || c?.dayOfWeek || 'Monday').trim();
+
+    if (!subj || !sTime || !eTime || timeToMinutes(eTime) <= timeToMinutes(sTime)) {
+      invalidCount++;
+      continue;
+    }
+
+    const dedupKey = `${day}|${sTime}|${eTime}|${subj.toLowerCase()}`;
+    if (seenKeys.has(dedupKey)) {
+      duplicateCount++;
+      continue;
+    }
+    seenKeys.add(dedupKey);
+
+    const rawType = String(c?.type || c?.classType || 'L');
+    const type = rawType.toUpperCase().startsWith('P') ? 'P' :
+      rawType.toUpperCase().startsWith('T') ? 'T' : 'L';
+    const typeLabel = c?.typeLabel || (type === 'P' ? 'Practical' : (type === 'T' ? 'Tutorial' : 'Lecture'));
+    const room = String(c?.room || '').trim();
+    const batch = String(c?.batch || c?.group || c?.section || '').trim();
+
+    if (!mergedSchedule[day]) mergedSchedule[day] = {};
+    let slotKey = `${sTime} - ${eTime}`;
+    if (mergedSchedule[day][slotKey]) {
+      slotKey = `${sTime} - ${eTime}|${batch || (preservedCount + addedCount)}`;
+    }
+
+    mergedSchedule[day][slotKey] = {
+      status: 'busy',
+      subject: subj,
+      room,
+      type,
+      typeLabel,
+      batch,
+      startTime: sTime,
+      endTime: eTime
+    };
+    addedCount++;
+  }
+
+  return {
+    mergedSchedule,
+    stats: {
+      addedCount,
+      preservedCount,
+      duplicateCount,
+      invalidCount
+    }
+  };
+}

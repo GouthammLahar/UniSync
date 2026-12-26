@@ -13,7 +13,8 @@ import {
   formatTime12,
   formatDuration,
   findCommonFreeSlots,
-  checkStudentBusy
+  checkStudentBusy,
+  mergeTimetableSchedules
 } from './schedule-utils.js?v=10';
 import { initMeetingsModule, enterMeetingsView, cleanupMeetingsModule, refreshGmailStatus } from './meetings.js?v=10';
 import { initNotificationBell, cleanupNotificationBell } from './notifications.js?v=10';
@@ -23,7 +24,9 @@ import { registerServiceWorker } from './fcm.js?v=10';
 import { classifyError, isNavigatorOnline } from './network-utils.js';
 import {
   DEFAULT_INSTITUTION_ID,
+  COMMON_TIMEZONES,
   getInstitutionConfig,
+  getSafeTimeZonePreference,
   parseTimetableForInstitution
 } from './institution-config.js';
 
@@ -1657,13 +1660,31 @@ document.addEventListener('DOMContentLoaded', () => {
   fileInput?.addEventListener('change', () => { if (fileInput.files[0]) handleExcelFile(fileInput.files[0]); });
 
   const institutionSelect = document.getElementById('upload-institution-select');
+  const profileInstitutionSelect = document.getElementById('profile-institution-select');
+  const profileTimezoneSelect = document.getElementById('profile-timezone-select');
+  const importSaveModeSelect = document.getElementById('import-save-mode');
   const excelFormatHint = document.getElementById('excel-format-hint');
   let selectedInstitutionId = localStorage.getItem('unisync_institution_id') || DEFAULT_INSTITUTION_ID;
+  let selectedTimeZone = getSafeTimeZonePreference(localStorage.getItem('unisync_timezone'));
+
+  function populateTimezoneOptions() {
+    if (!profileTimezoneSelect) return;
+    const zones = Array.from(new Set([selectedTimeZone, ...COMMON_TIMEZONES]));
+    profileTimezoneSelect.innerHTML = '';
+    for (const tz of zones) {
+      const opt = document.createElement('option');
+      opt.value = tz;
+      opt.textContent = tz;
+      profileTimezoneSelect.appendChild(opt);
+    }
+    profileTimezoneSelect.value = selectedTimeZone;
+  }
 
   function syncInstitutionUploadUI(instId) {
     const cfg = getInstitutionConfig(instId);
     selectedInstitutionId = cfg.id;
     if (institutionSelect) institutionSelect.value = cfg.id;
+    if (profileInstitutionSelect) profileInstitutionSelect.value = cfg.id;
     if (excelFormatHint) {
       excelFormatHint.textContent = cfg.supportsExcelImport
         ? `Supported formats: ${cfg.importLabel}.`
@@ -1674,6 +1695,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
+  populateTimezoneOptions();
   syncInstitutionUploadUI(selectedInstitutionId);
   institutionSelect?.addEventListener('change', (e) => {
     const nextId = e.target.value || DEFAULT_INSTITUTION_ID;
@@ -1688,7 +1710,9 @@ document.addEventListener('DOMContentLoaded', () => {
     previewPanel.classList.add('hidden');
 
     try {
-      const result = await parseTimetableForInstitution(selectedInstitutionId, file);
+      const result = await parseTimetableForInstitution(selectedInstitutionId, file, {
+        targetTimeZone: selectedTimeZone
+      });
       if (!result.classes || result.classes.length === 0) {
         timetableStatusText.innerText = 'No classes found in the file. Please check format.';
         uploadStatus.style.color = 'var(--terracotta)';
@@ -1699,11 +1723,22 @@ document.addEventListener('DOMContentLoaded', () => {
       uploadStatus.classList.add('hidden');
       previewPanel.classList.remove('hidden');
 
+      const hasExisting = currentUserSchedule && Object.values(currentUserSchedule).some(
+        dayObj => dayObj && Object.keys(dayObj).length > 0
+      );
+      if (importSaveModeSelect) {
+        importSaveModeSelect.value = hasExisting ? 'merge' : 'replace';
+      }
+
       if (result.stats) {
         const parts = [`Imported ${result.stats.importedCount} slot(s)`];
         if (result.stats.duplicateCount > 0) parts.push(`${result.stats.duplicateCount} duplicate(s) skipped`);
         if (result.stats.skippedAllDayCount > 0) parts.push(`${result.stats.skippedAllDayCount} all-day event(s) skipped`);
+        if (result.stats.excludedCount > 0) parts.push(`${result.stats.excludedCount} EXDATE excluded`);
         showToast(parts.join(' · '), 'info');
+        if (Array.isArray(result.stats.warnings) && result.stats.warnings.length > 0) {
+          showToast(result.stats.warnings[0], 'warning');
+        }
       }
     } catch (err) {
       timetableStatusText.innerText = 'Parse error: ' + err.message;
@@ -1736,7 +1771,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const hasExistingSavedClasses = currentUserSchedule && Object.values(currentUserSchedule).some(
       dayObj => dayObj && Object.keys(dayObj).length > 0
     );
-    if (hasExistingSavedClasses && !document.getElementById('upload-form')?.classList.contains('hidden')) {
+    const importMode = importSaveModeSelect?.value || 'replace';
+    if (importMode === 'replace' && hasExistingSavedClasses && !document.getElementById('upload-form')?.classList.contains('hidden')) {
       const okReplace = await showConfirmDialog({
         title: 'Replace Existing Timetable?',
         message: 'Saving this imported preview will replace your current saved timetable for this squad. Continue?',
@@ -1825,16 +1861,24 @@ document.addEventListener('DOMContentLoaded', () => {
     // Keep workingParsedClasses in sync with latest harvested state
     workingParsedClasses = candidateClasses;
 
+    let finalScheduleToSave = scheduleToSave;
+    let mergeSummaryMsg = '✓ Timetable saved successfully!';
+    if (importMode === 'merge' && hasExistingSavedClasses) {
+      const merged = mergeTimetableSchedules(currentUserSchedule, candidateClasses);
+      finalScheduleToSave = merged.mergedSchedule;
+      mergeSummaryMsg = `✓ Merged timetable: ${merged.stats.addedCount} added, ${merged.stats.preservedCount} preserved, ${merged.stats.duplicateCount} duplicate(s) skipped.`;
+    }
+
     saveTimetableBtn.disabled = true;
     saveTimetableBtn.innerText = 'Saving…';
     if (uploadStatus) uploadStatus.classList.remove('hidden');
     if (timetableStatusText) timetableStatusText.innerText = 'Saving timetable to campus squad…';
 
     try {
-      await saveGroupSchedule(activeGroupId, scheduleToSave);
-      currentUserSchedule = scheduleToSave;
+      await saveGroupSchedule(activeGroupId, finalScheduleToSave);
+      currentUserSchedule = finalScheduleToSave;
       if (timetableStatusText) timetableStatusText.innerText = 'Timetable saved successfully!';
-      showToast('✓ Timetable saved successfully!');
+      showToast(mergeSummaryMsg);
       setTimeout(async () => {
         if (uploadStatus) uploadStatus.classList.add('hidden');
         saveTimetableBtn.disabled = false;
@@ -2726,9 +2770,18 @@ document.addEventListener('DOMContentLoaded', () => {
     statusText.innerText = 'Saving profile…';
 
     try {
+      if (profileInstitutionSelect) {
+        const nextInst = profileInstitutionSelect.value || DEFAULT_INSTITUTION_ID;
+        localStorage.setItem('unisync_institution_id', nextInst);
+        syncInstitutionUploadUI(nextInst);
+      }
+      if (profileTimezoneSelect) {
+        selectedTimeZone = getSafeTimeZonePreference(profileTimezoneSelect.value);
+        localStorage.setItem('unisync_timezone', selectedTimeZone);
+      }
       await updateGroupProfile(activeGroupId, name, []);
       currentUserProfile = await getGroupProfile(activeGroupId);
-      statusText.innerText = 'Profile saved successfully!';
+      statusText.innerText = 'Profile & preferences saved!';
       setTimeout(() => switchView('dashboard-view'), 1000);
     } catch(err) {
       statusText.innerText = 'Failed to save profile: ' + err.message;
@@ -2739,6 +2792,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if (currentUserProfile) {
       if (displayNameInput) displayNameInput.value = currentUserProfile.name || '';
     }
+    if (profileInstitutionSelect) profileInstitutionSelect.value = selectedInstitutionId;
+    populateTimezoneOptions();
   });
 
   // Helpers

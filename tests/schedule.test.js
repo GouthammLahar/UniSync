@@ -6,7 +6,8 @@ import {
   formatTime12,
   formatDuration,
   checkStudentBusy,
-  findCommonFreeSlots
+  findCommonFreeSlots,
+  mergeTimetableSchedules
 } from '../schedule-utils.js';
 
 test('time normalisation and formatting', () => {
@@ -66,4 +67,40 @@ test('findCommonFreeSlots computes intersection across multiple students', () =>
       { startTime: '12:00', endTime: '13:00', durationMins: 60 }
     ]
   );
+});
+
+test('mergeTimetableSchedules preserves existing classes, skips duplicates, and reports counts', () => {
+  const existing = {
+    Monday: {
+      '09:00 - 10:00': {
+        status: 'busy',
+        subject: 'CS101',
+        room: '34-101',
+        type: 'L',
+        typeLabel: 'Lecture',
+        batch: '',
+        startTime: '09:00',
+        endTime: '10:00'
+      }
+    }
+  };
+
+  const imported = [
+    // Duplicate of existing (different case/format)
+    { day: 'Monday', startTime: '9:00 AM', endTime: '10:00 AM', subject: 'cs101', room: 'Other' },
+    // New valid class
+    { day: 'Tuesday', startTime: '11:00', endTime: '12:00', subject: 'MTH201', room: 'Hall B' },
+    // Invalid class (end before start)
+    { day: 'Wednesday', startTime: '14:00', endTime: '13:00', subject: 'BAD101' }
+  ];
+
+  const { mergedSchedule, stats } = mergeTimetableSchedules(existing, imported);
+  assert.equal(stats.preservedCount, 1);
+  assert.equal(stats.addedCount, 1);
+  assert.equal(stats.duplicateCount, 1);
+  assert.equal(stats.invalidCount, 1);
+
+  assert.equal(mergedSchedule.Monday['09:00 - 10:00'].room, '34-101');
+  assert.equal(mergedSchedule.Tuesday['11:00 - 12:00'].subject, 'MTH201');
+  assert.equal(mergedSchedule.Wednesday, undefined);
 });

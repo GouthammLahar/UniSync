@@ -936,7 +936,7 @@ async function _handleCreateMeeting() {
       startTime: _selectedSlot.startTime,
       endTime: _selectedSlot.endTime,
       durationMins: duration,
-      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Kolkata',
+      timezone: localStorage.getItem('unisync_timezone') || Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Kolkata',
       location,
       notes,
       meetingType: type,

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   DEFAULT_INSTITUTION_ID,
   getInstitutionConfig,
+  getSafeTimeZonePreference,
   listInstitutions,
   parseTimetableForInstitution
 } from '../institution-config.js';
@@ -15,6 +16,9 @@ test('institution registry defaults to LPU and lists supported options', () => {
 
   const fallback = getInstitutionConfig('unknown_uni');
   assert.equal(fallback.id, 'lpu');
+
+  assert.equal(getSafeTimeZonePreference('America/New_York'), 'America/New_York');
+  assert.ok(getSafeTimeZonePreference('Invalid/TZ').length > 0);
 
   const list = listInstitutions();
   assert.ok(list.some(i => i.id === 'lpu'));

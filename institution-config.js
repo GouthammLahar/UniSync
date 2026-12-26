@@ -38,6 +38,35 @@ export function getInstitutionConfig(institutionId) {
   return INSTITUTIONS[key] || INSTITUTIONS[DEFAULT_INSTITUTION_ID];
 }
 
+export function getSafeTimeZonePreference(tz) {
+  const candidate = String(tz || '').trim();
+  if (candidate) {
+    try {
+      Intl.DateTimeFormat('en-US', { timeZone: candidate }).format(new Date());
+      return candidate;
+    } catch {
+      // fall through
+    }
+  }
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Kolkata';
+  } catch {
+    return 'Asia/Kolkata';
+  }
+}
+
+export const COMMON_TIMEZONES = [
+  'Asia/Kolkata',
+  'UTC',
+  'America/New_York',
+  'America/Chicago',
+  'America/Los_Angeles',
+  'Europe/London',
+  'Europe/Berlin',
+  'Asia/Singapore',
+  'Australia/Sydney'
+];
+
 /**
  * Parses an uploaded timetable file using the adapter registered for `institutionId`.
  * Dynamically imports the institution/calendar parser so heavy dependencies (e.g. SheetJS)

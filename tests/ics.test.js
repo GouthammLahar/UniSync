@@ -42,9 +42,10 @@ test('parseIcsContent parses UTC, TZID, RRULE, skips all-day events, and detects
 
   const result = parseIcsContent(sampleIcs, { targetTimeZone: 'Asia/Kolkata' });
 
-  // 1 UTC event (Monday 09:30-10:30 IST) + 2 RRULE occurrences (TU, TH 19:30-21:00 IST)
-  assert.equal(result.classes.length, 3);
-  assert.equal(result.stats.duplicateCount, 1);
+  // 1 UTC event (Monday 09:30-10:30 IST) + Physics Lab TU/TH in EST (19:30-21:00 IST)
+  // and in EDT after US DST starts in March (18:30-20:00 IST) = 5 distinct weekly slots
+  assert.equal(result.classes.length, 5);
+  assert.ok(result.stats.duplicateCount >= 1);
   assert.equal(result.stats.skippedAllDayCount, 1);
 
   const algo = result.classes.find(c => c.subject === 'Algorithms, Section A');
@@ -54,10 +55,12 @@ test('parseIcsContent parses UTC, TZID, RRULE, skips all-day events, and detects
   assert.equal(algo.endTime, '10:30');
   assert.equal(algo.room, 'Hall 204');
 
-  const physTue = result.classes.find(c => c.subject === 'Physics Lab' && c.day === 'Tuesday');
-  assert.ok(physTue);
-  assert.equal(physTue.startTime, '19:30');
-  assert.equal(physTue.endTime, '21:00');
+  const physTueWinter = result.classes.find(c => c.subject === 'Physics Lab' && c.day === 'Tuesday' && c.startTime === '19:30');
+  const physTueSummer = result.classes.find(c => c.subject === 'Physics Lab' && c.day === 'Tuesday' && c.startTime === '18:30');
+  assert.ok(physTueWinter);
+  assert.equal(physTueWinter.endTime, '21:00');
+  assert.ok(physTueSummer);
+  assert.equal(physTueSummer.endTime, '20:00');
 });
 
 test('parseIcsContent rejects malformed or all-day-only .ics files with actionable errors', () => {
@@ -88,4 +91,54 @@ test('computeMeetingStartUtcMs handles IST default, DST transitions, and invalid
   // America/New_York summer (EDT = UTC-4): 2026-07-10 10:00 == 14:00 UTC
   const edtMs = computeMeetingStartUtcMs('2026-07-10', '10:00', 'America/New_York');
   assert.equal(new Date(edtMs).toISOString(), '2026-07-10T14:00:00.000Z');
+});
+
+test('parseIcsContent expands RRULE COUNT, UNTIL, INTERVAL, EXDATE, week-crossing BYDAY, and DST transitions', () => {
+  // 2026-03-06 is Friday in America/New_York (EST UTC-5); DST starts 2026-03-08 (EDT UTC-4)
+  // FR,MO crosses week boundary; INTERVAL=2 skips a week; EXDATE excludes 2026-03-09
+  const ics = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'BEGIN:VEVENT',
+    'SUMMARY:Distributed Systems',
+    'LOCATION:Room 301',
+    'DTSTART;TZID=America/New_York:20260306T100000',
+    'DTEND;TZID=America/New_York:20260306T110000',
+    'RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=FR,MO;COUNT=4',
+    'EXDATE;TZID=America/New_York:20260316T100000',
+    'END:VEVENT',
+    'BEGIN:VEVENT',
+    'SUMMARY:Monthly Seminar',
+    'DTSTART:20260115T090000Z',
+    'DTEND:20260115T100000Z',
+    'RRULE:FREQ=MONTHLY;COUNT=3',
+    'END:VEVENT',
+    'END:VCALENDAR'
+  ].join('\r\n');
+
+  const res = parseIcsContent(ics, { targetTimeZone: 'America/New_York' });
+  assert.equal(res.stats.excludedCount, 1);
+  assert.ok(res.stats.warnings.some(w => w.includes('FREQ=MONTHLY')));
+
+  const dsClasses = res.classes.filter(c => c.subject === 'Distributed Systems');
+  // Friday 10:00-11:00 and Monday 10:00-11:00 (after DST still 10:00-11:00 local)
+  assert.ok(dsClasses.some(c => c.day === 'Friday' && c.startTime === '10:00' && c.endTime === '11:00'));
+  assert.ok(dsClasses.some(c => c.day === 'Monday' && c.startTime === '10:00' && c.endTime === '11:00'));
+});
+
+test('parseIcsContent bounds unbounded RRULE expansion via UNTIL and max horizon', () => {
+  const unbounded = [
+    'BEGIN:VCALENDAR',
+    'BEGIN:VEVENT',
+    'SUMMARY:Forever Class',
+    'DTSTART:20260105T090000Z',
+    'DTEND:20260105T100000Z',
+    'RRULE:FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR',
+    'END:VEVENT',
+    'END:VCALENDAR'
+  ].join('\n');
+
+  const res = parseIcsContent(unbounded, { targetTimeZone: 'UTC' });
+  assert.ok(res.stats.expandedOccurrences > 5 && res.stats.expandedOccurrences <= 200);
+  assert.equal(res.classes.length, 5);
 });

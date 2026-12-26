@@ -48,13 +48,14 @@
   <header class="site-nav" id="site-header">
     <div class="nav-container">
 
-      <!-- ── LEFT: Brand + Squad Pill ── -->
+      <!-- ── LEFT: Brand + Page Title + Squad Pill ── -->
       <div class="nav-left">
         <a href="#" class="brand-block" id="nav-brand-link" aria-label="UniSync Home">
           <img src="/brand/02-symbol-transparent.png" alt="UniSync Symbol" class="brand-logo-icon" width="32"
             height="32" />
           <img src="/brand/04-wordmark-only-transparent.png?v=2" alt="UniSync" class="brand-wordmark-img" height="22" />
         </a>
+        <div class="topbar-page-title hidden" id="topbar-page-title">Today</div>
         <!-- Squad Switcher Pill -->
         <div class="squad-selector-pill hidden" id="squad-pill-wrapper">
           <span class="squad-pulse-indicator"></span>
@@ -89,19 +90,6 @@
           </svg>
           Sign In with Google
         </button>
-      </nav>
-
-      <!-- ── CENTER: App Nav Rail (Logged In, Desktop) ── -->
-      <nav class="app-segmented-nav hidden" id="app-nav-links" aria-label="Main navigation">
-        <button class="nav-link active" data-target="dashboard-view">Workspace</button>
-        <button class="nav-link" data-target="upload-view">My Timetable</button>
-        <button class="nav-link" data-target="free-slots-view">Free Slots</button>
-        <button class="nav-link" data-target="squad-view">Squad</button>
-        <button class="nav-link" data-target="find-view">Find Friends</button>
-        <button class="nav-link" data-target="groups-view">My Squads</button>
-        <button class="nav-link" data-target="meetings-view">Meetings</button>
-        <button class="nav-link" id="nav-assistant-btn" type="button" title="Campus Assistant"><span>✨</span>
-          Assistant</button>
       </nav>
 
       <!-- ── RIGHT: Notification Bell + User Menu (Logged In) ── -->
@@ -190,6 +178,103 @@
   <div id="network-status-banner" class="network-status-banner hidden" role="status" aria-live="polite">
     <span id="network-status-text"></span>
   </div>
+
+  <!-- ── DESKTOP APP SIDEBAR (Logged In, Linear/Notion-style Rail) ── -->
+  <aside class="app-sidebar hidden" id="app-nav-links" aria-label="Main navigation">
+    <div class="sidebar-brand">
+      <img src="/brand/02-symbol-transparent.png" alt="UniSync" width="28" height="28" />
+      <img src="/brand/04-wordmark-only-transparent.png?v=2" alt="UniSync" height="20" />
+    </div>
+
+    <div class="sidebar-section">
+      <span class="sidebar-section-label">Core</span>
+      <button class="nav-link active" data-target="dashboard-view">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="3" width="7" height="9" rx="1.5"></rect>
+          <rect x="14" y="3" width="7" height="5" rx="1.5"></rect>
+          <rect x="14" y="12" width="7" height="9" rx="1.5"></rect>
+          <rect x="3" y="16" width="7" height="5" rx="1.5"></rect>
+        </svg>
+        <span>Today</span>
+      </button>
+      <button class="nav-link" data-target="upload-view">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="4" width="18" height="18" rx="2"></rect>
+          <line x1="16" y1="2" x2="16" y2="6"></line>
+          <line x1="8" y1="2" x2="8" y2="6"></line>
+          <line x1="3" y1="10" x2="21" y2="10"></line>
+        </svg>
+        <span>Timetable</span>
+      </button>
+      <button class="nav-link" data-target="squad-view">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+          <circle cx="9" cy="7" r="4"></circle>
+          <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+          <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+        </svg>
+        <span>Squad</span>
+      </button>
+      <button class="nav-link" data-target="meetings-view">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M8 2v4"></path>
+          <path d="M16 2v4"></path>
+          <rect x="3" y="4" width="18" height="18" rx="2"></rect>
+          <path d="M3 10h18"></path>
+          <path d="M8 14h.01"></path>
+          <path d="M12 14h.01"></path>
+          <path d="M16 14h.01"></path>
+        </svg>
+        <span>Meetings</span>
+      </button>
+    </div>
+
+    <div class="sidebar-section">
+      <span class="sidebar-section-label">Discovery &amp; Groups</span>
+      <button class="nav-link" data-target="free-slots-view">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+        </svg>
+        <span>Free Slots</span>
+      </button>
+      <button class="nav-link" data-target="find-view">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="8"></circle>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+        <span>Find Friends</span>
+      </button>
+      <button class="nav-link" data-target="right-now-view">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="10"></circle>
+          <polyline points="12 6 12 12 16 14"></polyline>
+        </svg>
+        <span>Live Tracker</span>
+      </button>
+      <button class="nav-link" data-target="groups-view">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+        </svg>
+        <span>Manage Squads</span>
+      </button>
+    </div>
+
+    <div class="sidebar-footer">
+      <button class="nav-link sidebar-assistant-btn" id="nav-assistant-btn" type="button" title="Campus Assistant">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"></path>
+        </svg>
+        <span>Campus Assistant</span>
+      </button>
+      <button class="nav-link" data-target="profile-view">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+        </svg>
+        <span>Settings</span>
+      </button>
+    </div>
+  </aside>
 
   <!-- ── MAIN CONTENT CONTAINER ────────────────────── -->
   <main id="main-content">
@@ -1638,54 +1723,41 @@
     </div>
   </div>
 
-  <!-- ── MOBILE BOTTOM APP BAR (Future App Ready) ── -->
-  <nav class="mobile-app-bar hidden" id="mobile-app-bar">
-    <button class="mobile-tab-btn active" data-target="dashboard-view" title="Workspace">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-        <rect x="3" y="3" width="7" height="9" rx="1"></rect>
-        <rect x="14" y="3" width="7" height="5" rx="1"></rect>
-        <rect x="14" y="12" width="7" height="9" rx="1"></rect>
-        <rect x="3" y="16" width="7" height="5" rx="1"></rect>
+  <!-- ── MOBILE BOTTOM APP BAR (4-Tab Native App Shell) ── -->
+  <nav class="mobile-app-bar hidden" id="mobile-app-bar" aria-label="Mobile navigation">
+    <button class="mobile-tab-btn active" data-target="dashboard-view" title="Today">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="3" width="7" height="9" rx="1.5"></rect>
+        <rect x="14" y="3" width="7" height="5" rx="1.5"></rect>
+        <rect x="14" y="12" width="7" height="9" rx="1.5"></rect>
+        <rect x="3" y="16" width="7" height="5" rx="1.5"></rect>
       </svg>
-      <span>Workspace</span>
+      <span>Today</span>
     </button>
     <button class="mobile-tab-btn" data-target="upload-view" title="Timetable">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-        <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="4" width="18" height="18" rx="2"></rect>
         <line x1="16" y1="2" x2="16" y2="6"></line>
         <line x1="8" y1="2" x2="8" y2="6"></line>
         <line x1="3" y1="10" x2="21" y2="10"></line>
       </svg>
       <span>Timetable</span>
     </button>
-    <button class="mobile-tab-btn" data-target="free-slots-view" title="Free Slots">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-        <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
-      </svg>
-      <span>Free Slots</span>
-    </button>
-    <button class="mobile-tab-btn" data-target="find-view" title="Friends">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+    <button class="mobile-tab-btn" data-target="squad-view" title="Squad">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
         <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
         <circle cx="9" cy="7" r="4"></circle>
         <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
         <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
       </svg>
-      <span>Friends</span>
-    </button>
-    <button class="mobile-tab-btn" data-target="groups-view" title="Squads">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-      </svg>
-      <span>Squads</span>
+      <span>Squad</span>
     </button>
     <button class="mobile-tab-btn" data-target="meetings-view" title="Meetings">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-        <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
-        <line x1="16" y1="2" x2="16" y2="6"></line>
-        <line x1="8" y1="2" x2="8" y2="6"></line>
-        <line x1="3" y1="10" x2="21" y2="10"></line>
-        <circle cx="12" cy="16" r="2"></circle>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M8 2v4"></path>
+        <path d="M16 2v4"></path>
+        <rect x="3" y="4" width="18" height="18" rx="2"></rect>
+        <path d="M3 10h18"></path>
       </svg>
       <span>Meetings</span>
     </button>

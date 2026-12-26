@@ -94,12 +94,40 @@ document.addEventListener('DOMContentLoaded', () => {
   // Initial active view in index.html is landing-view (already recorded on initial load by inject())
   let currentActiveViewId = 'landing-view';
 
+  const VIEWS_META = {
+    'dashboard-view': 'Today',
+    'upload-view': 'My Timetable',
+    'squad-view': 'Squad',
+    'free-slots-view': 'Free Slots',
+    'find-view': 'Find Friends',
+    'right-now-view': 'Live Tracker',
+    'groups-view': 'Manage Squads',
+    'meetings-view': 'Meetings',
+    'profile-view': 'Profile & Settings'
+  };
+  const SQUAD_HUB_VIEWS = new Set([
+    'squad-view', 'free-slots-view', 'find-view', 'right-now-view', 'groups-view'
+  ]);
+  const topbarPageTitle = document.getElementById('topbar-page-title');
+
   function switchView(targetId) {
     if (window.location.hash) {
       history.replaceState(null, '', window.location.pathname);
     }
-    navBtns.forEach(b => b.classList.toggle('active', b.getAttribute('data-target') === targetId));
+    const mobileTarget = SQUAD_HUB_VIEWS.has(targetId) ? 'squad-view' : targetId;
+    navBtns.forEach(b => {
+      const btnTarget = b.getAttribute('data-target');
+      const isMobileTab = b.classList.contains('mobile-tab-btn');
+      b.classList.toggle('active', isMobileTab ? btnTarget === mobileTarget : btnTarget === targetId);
+    });
     views.forEach(v => v.classList.toggle('active', v.id === targetId));
+
+    if (topbarPageTitle && VIEWS_META[targetId]) {
+      topbarPageTitle.textContent = VIEWS_META[targetId];
+    }
+    document.querySelectorAll('.squad-mobile-hub-pill').forEach(pill => {
+      pill.classList.toggle('active', pill.getAttribute('data-target') === targetId);
+    });
 
     // Track SPA pageview on route change (avoid duplicate events for the same view)
     if (targetId && targetId !== currentActiveViewId) {
@@ -144,6 +172,32 @@ document.addEventListener('DOMContentLoaded', () => {
       if (target) switchView(target);
     });
   });
+
+  // Mobile Squad Hub sub-navigation strip (shown on <= 860px inside Squad-related views)
+  const squadHubItems = [
+    { id: 'squad-view', label: 'Squad & Chat' },
+    { id: 'free-slots-view', label: 'Free Slots' },
+    { id: 'find-view', label: 'Find Friends' },
+    { id: 'right-now-view', label: 'Live' },
+    { id: 'groups-view', label: 'Manage Squads' }
+  ];
+  for (const item of squadHubItems) {
+    const viewEl = document.getElementById(item.id);
+    if (!viewEl) continue;
+    const strip = document.createElement('div');
+    strip.className = 'squad-mobile-hub';
+    strip.setAttribute('aria-label', 'Squad tools');
+    for (const opt of squadHubItems) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `squad-mobile-hub-pill${opt.id === item.id ? ' active' : ''}`;
+      btn.setAttribute('data-target', opt.id);
+      btn.textContent = opt.label;
+      btn.addEventListener('click', () => switchView(opt.id));
+      strip.appendChild(btn);
+    }
+    viewEl.insertBefore(strip, viewEl.firstChild);
+  }
 
   // User Profile Dropdown Toggle
   if (userMenuTrigger && userDropdown) {
@@ -235,6 +289,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // ── AUTH STATE ROUTER ──────────────────────────────────────────────────────
   onAuthChange(async (user) => {
+    document.body.classList.toggle('app-authenticated', Boolean(user));
+    if (topbarPageTitle) topbarPageTitle.classList.toggle('hidden', !user);
+
     if (user) {
       publicNavLinks.classList.add('hidden');
       appNavLinks.classList.remove('hidden');

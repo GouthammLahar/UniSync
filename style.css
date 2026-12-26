@@ -4433,3 +4433,209 @@ textarea:focus-visible,
   color: #334155;
 }
 
+/* ============================================
+   STARTUP APP SHELL (DESKTOP SIDEBAR + TOPBAR)
+============================================ */
+.topbar-page-title {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--midnight);
+  letter-spacing: -0.015em;
+  white-space: nowrap;
+}
+
+.app-sidebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: 236px;
+  background: #ffffff;
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  padding: 18px 12px 16px;
+  z-index: 1250;
+  overflow-y: auto;
+}
+
+.app-sidebar.hidden {
+  display: none !important;
+}
+
+.sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 10px 18px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+}
+
+.sidebar-section {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 14px;
+}
+
+.sidebar-section-label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ink-faint);
+  padding: 0 10px 6px;
+}
+
+.app-sidebar .nav-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 10px;
+  border-radius: 9px;
+  border: none;
+  background: transparent;
+  color: var(--ink-secondary);
+  font-family: var(--font-sans);
+  font-size: 0.86rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.app-sidebar .nav-link svg {
+  flex-shrink: 0;
+  color: var(--ink-muted);
+  transition: color 0.14s ease;
+}
+
+.app-sidebar .nav-link:hover {
+  background: rgba(3, 30, 91, 0.045);
+  color: var(--midnight);
+}
+
+.app-sidebar .nav-link:hover svg {
+  color: var(--midnight);
+}
+
+.app-sidebar .nav-link.active {
+  background: #EFF6FF;
+  color: var(--royal);
+  font-weight: 700;
+}
+
+.app-sidebar .nav-link.active svg {
+  color: var(--royal);
+}
+
+.sidebar-footer {
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sidebar-assistant-btn {
+  color: var(--midnight) !important;
+  background: rgba(3, 86, 227, 0.06) !important;
+}
+
+.sidebar-assistant-btn:hover {
+  background: rgba(3, 86, 227, 0.12) !important;
+}
+
+/* Shift authenticated desktop header & main canvas to accommodate 236px sidebar */
+@media (min-width: 861px) {
+  body.app-authenticated .site-nav,
+  body.app-authenticated .network-status-banner,
+  body.app-authenticated #main-content {
+    margin-left: 236px;
+    width: calc(100% - 236px);
+  }
+
+  body.app-authenticated .site-nav .nav-container {
+    height: 58px;
+    max-width: none;
+    padding: 0 28px;
+  }
+
+  body.app-authenticated #nav-brand-link {
+    display: none;
+  }
+
+  body.app-authenticated .view:not(#landing-view) {
+    max-width: 1120px;
+    padding: 28px 32px 56px;
+  }
+
+  /* Avoid duplicate Assistant trigger on desktop when sidebar already has it */
+  body.app-authenticated .assistant-fab {
+    display: none !important;
+  }
+}
+
+/* Clean card & header elevation polish */
+body.app-authenticated .card {
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+}
+
+body.app-authenticated .page-header h1 {
+  font-size: 1.65rem;
+  letter-spacing: -0.025em;
+}
+
+/* Mobile Squad Hub quick-switch strip */
+.squad-mobile-hub {
+  display: none;
+}
+
+@media (max-width: 860px) {
+  .app-sidebar {
+    display: none !important;
+  }
+
+  body.app-authenticated .topbar-page-title {
+    display: none !important;
+  }
+
+  .squad-mobile-hub {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding: 2px 0 14px;
+    margin-bottom: 6px;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .squad-mobile-hub::-webkit-scrollbar {
+    display: none;
+  }
+
+  .squad-mobile-hub-pill {
+    flex: 0 0 auto;
+    padding: 6px 12px;
+    border-radius: var(--r-pill);
+    border: 1px solid var(--border);
+    background: #ffffff;
+    color: var(--ink-secondary);
+    font-family: var(--font-sans);
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .squad-mobile-hub-pill.active {
+    background: var(--midnight);
+    color: #ffffff;
+    border-color: var(--midnight);
+  }
+}
+

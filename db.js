@@ -5,7 +5,8 @@ import {
 } from 'firebase/firestore';
 import {
   getAuth, connectAuthEmulator, GoogleAuthProvider,
-  signInWithPopup, signInWithRedirect, signOut, onAuthStateChanged
+  signInWithPopup, signInWithRedirect, signInWithEmailAndPassword,
+  createUserWithEmailAndPassword, updateProfile, signOut, onAuthStateChanged
 } from 'firebase/auth';
 import { firebaseConfig } from './config.js?v=10';
 import { checkStudentBusy, timeToMinutes } from './schedule-utils.js?v=10';
@@ -42,6 +43,27 @@ export async function loginWithGoogle() {
   } catch (err) {
     if (err?.code === 'auth/popup-blocked') {
       return signInWithRedirect(auth, provider);
+    }
+    throw err;
+  }
+}
+
+/**
+ * Local-only synthetic sign-in helper for Firebase Auth Emulator testing.
+ * Completely tree-shaken out of production builds (`import.meta.env.DEV`).
+ */
+export async function loginWithEmulatorTestAccount(email = 'teststudent@unisync.local', displayName = 'Test Student') {
+  if (!(import.meta.env.DEV && import.meta.env.VITE_USE_EMULATORS === 'true')) {
+    throw new Error('Emulator test sign-in is only available in local emulator mode.');
+  }
+  const pass = 'EmulatorPass123!';
+  try {
+    return await signInWithEmailAndPassword(auth, email, pass);
+  } catch (err) {
+    if (err?.code === 'auth/user-not-found' || err?.code === 'auth/invalid-credential') {
+      const cred = await createUserWithEmailAndPassword(auth, email, pass);
+      await updateProfile(cred.user, { displayName });
+      return cred;
     }
     throw err;
   }

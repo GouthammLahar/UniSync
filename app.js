@@ -1,6 +1,6 @@
 import { inject, pageview } from '@vercel/analytics';
 import { 
-  auth, loginWithGoogle, logoutUser, onAuthChange,
+  auth, loginWithGoogle, loginWithEmulatorTestAccount, logoutUser, onAuthChange,
   createGroup, joinGroup, leaveGroup, getUserGroups,
   deleteGroup, kickMember, regenerateGroupCode,
   getGroupProfile, updateGroupProfile, saveGroupSchedule, deleteGroupSchedule,
@@ -198,6 +198,27 @@ document.addEventListener('DOMContentLoaded', () => {
   [heroGoogleBtn, navLoginBtn, finalCtaBtn].forEach(btn => {
     if (btn) btn.addEventListener('click', () => triggerGoogleLogin(btn));
   });
+
+  if (import.meta.env.DEV && import.meta.env.VITE_USE_EMULATORS === 'true' && navLoginBtn?.parentElement) {
+    const emuBtn = document.createElement('button');
+    emuBtn.id = 'emulator-test-login-btn';
+    emuBtn.type = 'button';
+    emuBtn.className = 'btn-secondary btn-sm';
+    emuBtn.textContent = 'Emulator Test Sign-In';
+    emuBtn.addEventListener('click', async () => {
+      emuBtn.disabled = true;
+      emuBtn.textContent = 'Signing in…';
+      try {
+        await loginWithEmulatorTestAccount();
+      } catch (err) {
+        showToast(friendlyFirebaseError(err, 'Emulator sign-in failed.'), 'danger');
+      } finally {
+        emuBtn.disabled = false;
+        emuBtn.textContent = 'Emulator Test Sign-In';
+      }
+    });
+    navLoginBtn.parentElement.insertBefore(emuBtn, navLoginBtn);
+  }
 
   const doLogout = async () => { await logoutUser(); };
   document.querySelectorAll('#logout-btn, #onboard-logout-btn, .dropdown-logout').forEach(btn => {

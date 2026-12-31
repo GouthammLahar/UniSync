@@ -4081,6 +4081,10 @@ textarea.form-input { resize: vertical; min-height: 60px; }
     font-size: 0.84rem;
     height: 44px;
   }
+  /* Prevent floating assistant FAB from overlapping mobile Squad Chat input */
+  body.squad-chat-open .assistant-fab {
+    display: none !important;
+  }
 }
 
 /* =========================================================
@@ -4223,6 +4227,7 @@ textarea.form-input { resize: vertical; min-height: 60px; }
 .squad-chat-text {
   margin: 0;
   white-space: pre-wrap;
+  color: inherit;
 }
 
 /* Input Form */

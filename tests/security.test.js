@@ -439,6 +439,11 @@ test('isAuthError accurately distinguishes auth failures from application errors
   assert.equal(isAuthError({ code: 'INVALID_TOKEN', message: 'bad jwt' }), true);
   assert.equal(isAuthError({ code: 'auth/id-token-expired', message: 'expired' }), true);
   assert.equal(isAuthError({ code: 'INTERNAL', message: 'FCM token delivery failed' }), false);
+
+  // Simulate FirebaseError with getter-only `code` property (no setter)
+  const getterErr = new Error('Token expired');
+  Object.defineProperty(getterErr, 'code', { get: () => undefined });
+  assert.throws(() => { getterErr.code = 'INVALID_TOKEN'; }, TypeError);
 });
 
 test('Gmail OAuth signed state rejects missing secret and tampered tokens', () => {

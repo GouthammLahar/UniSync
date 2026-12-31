@@ -201,6 +201,7 @@ export function switchSquadSubtab(tab) {
     chatPaneEl?.classList.remove('hidden');
 
     const groupId = typeof _activeGroupIdGetter === 'function' ? _activeGroupIdGetter() : null;
+    document.body.classList.add('squad-chat-open');
     openSquadChat(groupId);
   } else {
     chatTabBtnEl?.classList.remove('active');
@@ -208,6 +209,7 @@ export function switchSquadSubtab(tab) {
     chatPaneEl?.classList.add('hidden');
     statusPaneEl?.classList.remove('hidden');
 
+    document.body.classList.remove('squad-chat-open');
     // Clean up real-time listener when moving away from chat
     closeSquadChatListener();
   }

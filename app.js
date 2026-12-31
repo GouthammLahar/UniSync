@@ -150,15 +150,20 @@ document.addEventListener('DOMContentLoaded', () => {
     if (targetId === 'groups-view')     renderGroupsDashboard();
     if (targetId === 'right-now-view')  renderLiveTracker();
     if (targetId === 'meetings-view')   enterMeetingsView();
+    if (targetId === 'free-slots-view') renderFreeSlotsFriends();
+    if (targetId === 'profile-view')    hydrateProfileForm();
     if (targetId === 'find-view') {
       if (activeGroupId) executeFriendSearch(searchInput ? searchInput.value : '');
     }
     if (targetId === 'squad-view') {
       const chatPane = document.getElementById('squad-chat-pane');
-      if (chatPane && !chatPane.classList.contains('hidden')) {
+      const isChatOpen = chatPane && !chatPane.classList.contains('hidden');
+      document.body.classList.toggle('squad-chat-open', Boolean(isChatOpen));
+      if (isChatOpen) {
         openSquadChat(activeGroupId);
       }
     } else {
+      document.body.classList.remove('squad-chat-open');
       // Unsubscribe from real-time squad chat when leaving squad-view to preserve free-tier quota
       closeSquadChatListener();
     }
@@ -2393,9 +2398,10 @@ document.addEventListener('DOMContentLoaded', () => {
     return allStudentsCache || [];
   }
 
-  document.querySelector('[data-target="free-slots-view"]')?.addEventListener('click', async () => {
+  async function renderFreeSlotsFriends() {
     if (!activeGroupId) return;
     const cbl = document.getElementById('friend-checkbox-list');
+    if (!cbl) return;
     cbl.innerHTML = 'Loading squad members…';
     try {
       const students = await loadGroupStudents();
@@ -2405,7 +2411,7 @@ document.addEventListener('DOMContentLoaded', () => {
         label.className = 'friend-checkbox-card';
         label.innerHTML = `
           <input type="checkbox" value="${index}" class="friend-cb" />
-          <span>${student.name}</span>
+          <span>${escapeHtml(student.name)}</span>
         `;
         label.querySelector('input').addEventListener('change', function() {
           label.classList.toggle('selected', this.checked);
@@ -2415,7 +2421,7 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch {
       cbl.innerHTML = 'Error loading squad members.';
     }
-  });
+  }
 
   document.getElementById('find-common-slots-btn')?.addEventListener('click', () => {
     if (!allStudentsCache) return;
@@ -2898,13 +2904,13 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  document.querySelector('[data-target="profile-view"]')?.addEventListener('click', () => {
+  function hydrateProfileForm() {
     if (currentUserProfile) {
       if (displayNameInput) displayNameInput.value = currentUserProfile.name || '';
     }
     if (profileInstitutionSelect) profileInstitutionSelect.value = selectedInstitutionId;
     populateTimezoneOptions();
-  });
+  }
 
   // Helpers
   function isInClass(startTime, endTime) {

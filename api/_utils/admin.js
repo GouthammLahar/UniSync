@@ -66,8 +66,12 @@ export async function verifyToken(req) {
   try {
     return await getAuth().verifyIdToken(token);
   } catch (err) {
-    err.code = err.code || 'INVALID_TOKEN';
-    throw err;
+    if (err?.code) {
+      throw err;
+    }
+    const authErr = new Error(err?.message || 'Invalid or expired token');
+    authErr.code = 'INVALID_TOKEN';
+    throw authErr;
   }
 }
 

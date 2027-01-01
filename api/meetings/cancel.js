@@ -4,7 +4,7 @@
  * Body: { meetingId }
  */
 
-import { verifyToken, getAdminFirestore, sendFCMToTokens, getTokensForUsers } from '../_utils/admin.js';
+import { verifyToken, getAdminFirestore, sendFCMToTokens, getTokensForUsers, isAuthError } from '../_utils/admin.js';
 import { sendGmailMeetingCancelled } from '../_utils/gmail.js';
 
 export default async function handler(req, res) {
@@ -13,9 +13,9 @@ export default async function handler(req, res) {
   try {
     const decoded = await verifyToken(req);
     const uid = decoded.uid;
-    const { meetingId } = req.body;
+    const { meetingId } = req.body || {};
 
-    if (!meetingId) return res.status(400).json({ error: 'meetingId required' });
+    if (!meetingId || typeof meetingId !== 'string') return res.status(400).json({ error: 'meetingId required' });
 
     const db = getAdminFirestore();
     const FieldValue = (await import('firebase-admin/firestore')).FieldValue;
@@ -25,6 +25,7 @@ export default async function handler(req, res) {
     if (!snap.exists) return res.status(404).json({ error: 'Meeting not found' });
     const meeting = snap.data();
     if (meeting.organizerUid !== uid) return res.status(403).json({ error: 'Only organizer can cancel' });
+    if (meeting.status === 'cancelled') return res.status(200).json({ success: true, alreadyCancelled: true });
 
     await meetingRef.update({
       status: 'cancelled',
@@ -73,6 +74,6 @@ export default async function handler(req, res) {
     return res.status(200).json({ success: true });
   } catch (err) {
     console.error('cancel meeting error:', err);
-    return res.status(err.message.includes('token') ? 401 : 500).json({ error: err.message });
+    return res.status(isAuthError(err) ? 401 : 500).json({ error: err.message });
   }
 }

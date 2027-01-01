@@ -4,7 +4,7 @@
  * Requires: Authorization: Bearer <FirebaseIdToken>
  */
 
-import { verifyToken, getAdminFirestore } from '../../_utils/admin.js';
+import { verifyToken, getAdminFirestore, isAuthError } from '../../_utils/admin.js';
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
@@ -46,7 +46,7 @@ export default async function handler(req, res) {
     return res.status(200).json({ success: true, disconnected: true });
   } catch (err) {
     console.error('[api/auth/gmail/disconnect] Error:', err.message);
-    const statusCode = err.message?.includes('token') ? 401 : 500;
+    const statusCode = isAuthError(err) ? 401 : 500;
     return res.status(statusCode).json({ error: err.message });
   }
 }

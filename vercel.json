@@ -4,6 +4,10 @@
     {
       "source": "/privacy",
       "destination": "/privacy.html"
+    },
+    {
+      "source": "/api/groups/check-code",
+      "destination": "/api/groups"
     }
   ],
   "crons": [

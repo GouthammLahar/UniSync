@@ -15,6 +15,7 @@ import {
   serverTimestamp
 } from 'firebase/firestore';
 import { db, auth, getGroupProfile } from './db.js?v=10';
+import { isNavigatorOnline } from './network-utils.js';
 
 // Module State
 let _activeGroupIdGetter = null;
@@ -22,6 +23,7 @@ let _activeGroupMetaGetter = null;
 let _unsubscribeListener = null;
 let _currentChatGroupId = null;
 let _lastSentTime = 0;
+let _squadChatInitialized = false;
 const SEND_COOLDOWN_MS = 1500; // 1.5s client-side cooldown against spam/double-clicks
 const MAX_MESSAGE_LENGTH = 500;
 
@@ -43,6 +45,9 @@ let squadTitleEl = null;
 export function initSquadChat({ getActiveGroupId, getActiveGroupMeta }) {
   _activeGroupIdGetter = getActiveGroupId;
   _activeGroupMetaGetter = getActiveGroupMeta;
+
+  if (_squadChatInitialized) return;
+  _squadChatInitialized = true;
 
   messagesContainerEl = document.getElementById('squad-chat-messages');
   formEl = document.getElementById('squad-chat-form');
@@ -139,6 +144,11 @@ async function handleFormSubmit(e) {
     return;
   }
 
+  if (!isNavigatorOnline()) {
+    window.__unisyncToast?.('You are offline. Your message was kept in the box — send again when reconnected.', 'warning');
+    return;
+  }
+
   // Set sending state
   _lastSentTime = now;
   inputEl.disabled = true;
@@ -191,6 +201,7 @@ export function switchSquadSubtab(tab) {
     chatPaneEl?.classList.remove('hidden');
 
     const groupId = typeof _activeGroupIdGetter === 'function' ? _activeGroupIdGetter() : null;
+    document.body.classList.add('squad-chat-open');
     openSquadChat(groupId);
   } else {
     chatTabBtnEl?.classList.remove('active');
@@ -198,6 +209,7 @@ export function switchSquadSubtab(tab) {
     chatPaneEl?.classList.add('hidden');
     statusPaneEl?.classList.remove('hidden');
 
+    document.body.classList.remove('squad-chat-open');
     // Clean up real-time listener when moving away from chat
     closeSquadChatListener();
   }

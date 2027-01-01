@@ -5,12 +5,18 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:emulator": "VITE_USE_EMULATORS=true FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 vite",
     "build": "vite build",
     "preview": "vite preview",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "test": "node --test tests/schedule.test.js tests/security.test.js tests/offline.test.js tests/institution.test.js tests/ics.test.js",
+    "test:rules": "firebase emulators:exec --only auth,firestore \"node --test tests/firestore.rules.test.js\"",
+    "test:e2e": "firebase emulators:exec --only auth,firestore \"FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 node --test tests/e2e.emulator.test.js\"",
+    "emulators:start": "firebase emulators:start --only auth,firestore"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@firebase/rules-unit-testing": "^3.0.4",
     "eslint": "^10.16.0",
     "globals": "^17.15.0",
     "prettier": "^3.10.2",

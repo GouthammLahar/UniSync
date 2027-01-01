@@ -18,11 +18,19 @@ export function getRedirectUri(req) {
   return `${proto}://${host}/api/auth/gmail/callback`;
 }
 
+function getOAuthStateSecret() {
+  const secret = process.env.GOOGLE_CLIENT_SECRET || process.env.CRON_SECRET;
+  if (!secret) {
+    throw new Error('OAuth state secret is not configured (GOOGLE_CLIENT_SECRET or CRON_SECRET required)');
+  }
+  return secret;
+}
+
 /**
  * Generate a cryptographically signed state token embedding the Firebase UID and timestamp
  */
 export function createSignedState(uid) {
-  const secret = process.env.GOOGLE_CLIENT_SECRET || process.env.CRON_SECRET || 'unisync-oauth-secret-fallback-key';
+  const secret = getOAuthStateSecret();
   const timestamp = Date.now();
   const payload = `${uid}:${timestamp}`;
   const hmac = crypto.createHmac('sha256', secret).update(payload).digest('hex');
@@ -42,9 +50,9 @@ export function verifySignedState(stateStr) {
     const timestamp = parseInt(timestampStr, 10);
     
     // Check 15-minute expiration
-    if (Date.now() - timestamp > 15 * 60 * 1000) return null;
+    if (!Number.isFinite(timestamp) || Date.now() - timestamp > 15 * 60 * 1000) return null;
 
-    const secret = process.env.GOOGLE_CLIENT_SECRET || process.env.CRON_SECRET || 'unisync-oauth-secret-fallback-key';
+    const secret = getOAuthStateSecret();
     const expected = crypto.createHmac('sha256', secret).update(`${uid}:${timestampStr}`).digest('hex');
     
     const hmacBuf = Buffer.from(hmac, 'hex');

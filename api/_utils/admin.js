@@ -18,11 +18,18 @@ export function getAdminApp() {
     return _adminApp;
   }
 
+  const projectId = process.env.FIREBASE_ADMIN_PROJECT_ID || 'unisynclive';
   const privateKey = process.env.FIREBASE_ADMIN_PRIVATE_KEY?.replace(/\\n/g, '\n');
+  const useEmulator = Boolean(process.env.FIRESTORE_EMULATOR_HOST || process.env.FIREBASE_AUTH_EMULATOR_HOST);
+
+  if (useEmulator && !privateKey) {
+    _adminApp = initializeApp({ projectId });
+    return _adminApp;
+  }
 
   _adminApp = initializeApp({
     credential: cert({
-      projectId:   process.env.FIREBASE_ADMIN_PROJECT_ID   || 'unisynclive',
+      projectId,
       clientEmail: process.env.FIREBASE_ADMIN_CLIENT_EMAIL,
       privateKey
     })
@@ -56,7 +63,24 @@ export async function verifyToken(req) {
   }
   const { getAuth } = await import('firebase-admin/auth');
   getAdminApp();
-  return getAuth().verifyIdToken(token);
+  try {
+    return await getAuth().verifyIdToken(token);
+  } catch (err) {
+    if (err?.code) {
+      throw err;
+    }
+    const authErr = new Error(err?.message || 'Invalid or expired token');
+    authErr.code = 'INVALID_TOKEN';
+    throw authErr;
+  }
+}
+
+/**
+ * Returns true if an error was thrown by Firebase token verification.
+ */
+export function isAuthError(err) {
+  const code = String(err?.code || '');
+  return code === 'NO_TOKEN' || code === 'INVALID_TOKEN' || code.startsWith('auth/');
 }
 
 /**
@@ -96,8 +120,10 @@ export async function getTokensForUsers(uids) {
   for (const uid of uids) {
     const snap = await db.doc(`fcmTokens/${uid}_web`).get();
     if (snap.exists) {
-      const t = snap.data().token;
-      if (t) tokens.push(t);
+      const data = snap.data();
+      if (data?.userId === uid && data?.token) {
+        tokens.push(data.token);
+      }
     }
   }
   return tokens;

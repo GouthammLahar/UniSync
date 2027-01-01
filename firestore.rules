@@ -7,8 +7,20 @@ service cloud.firestore {
     // USERS
     // ==========================================
     match /users/{userId} {
-      allow read, write: if request.auth != null
-                         && request.auth.uid == userId;
+      allow read: if request.auth != null
+                  && request.auth.uid == userId;
+
+      allow create: if request.auth != null
+                    && request.auth.uid == userId
+                    && request.resource.data.keys().hasOnly(['groups'])
+                    && request.resource.data.groups is list
+                    && request.resource.data.groups.size() <= 50;
+
+      allow update: if request.auth != null
+                    && request.auth.uid == userId
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['groups'])
+                    && request.resource.data.groups is list
+                    && request.resource.data.groups.size() <= 50;
     }
 
     // ==========================================
@@ -31,9 +43,21 @@ service cloud.firestore {
           ).data.adminUid == request.auth.uid;
       }
 
-      allow read, create: if request.auth != null;
+      // Only existing squad members can fetch their squad metadata; listing is forbidden
+      allow get: if isGroupMember();
+      allow list: if false;
 
-      allow update, delete: if isGroupAdmin();
+      // Squad creation must go through authenticated backend (/api/groups)
+      allow create: if false;
+
+      // Admin can rename the squad only; code/adminUid/createdAt are immutable to clients
+      allow update: if isGroupAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 1
+        && request.resource.data.name.size() <= 80;
+
+      allow delete: if isGroupAdmin();
 
       // ------------------------------------------
       // SQUAD MEMBERS
@@ -42,10 +66,22 @@ service cloud.firestore {
 
         allow read: if isGroupMember();
 
-        allow create: if request.auth != null
-                      && request.auth.uid == memberUid;
+        // Membership creation must go through authenticated backend (/api/groups)
+        allow create: if false;
 
-        allow update, delete: if request.auth != null
+        allow update: if isGroupMember()
+          && request.auth.uid == memberUid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'nameLower', 'nicknames'])
+          && request.resource.data.name is string
+          && request.resource.data.name.size() >= 1
+          && request.resource.data.name.size() <= 100
+          && request.resource.data.nameLower is string
+          && request.resource.data.nameLower.size() >= 1
+          && request.resource.data.nameLower.size() <= 100
+          && request.resource.data.nicknames is list
+          && request.resource.data.nicknames.size() <= 20;
+
+        allow delete: if request.auth != null
           && (
             request.auth.uid == memberUid
             || isGroupAdmin()
@@ -59,9 +95,15 @@ service cloud.firestore {
 
         allow read: if isGroupMember();
 
-        allow write: if request.auth != null
+        allow create, update: if request.auth != null
           && request.auth.uid == scheduleUid
           && isGroupMember();
+
+        allow delete: if request.auth != null
+          && (
+            request.auth.uid == scheduleUid
+            || isGroupAdmin()
+          );
       }
 
       // ------------------------------------------
@@ -112,27 +154,18 @@ service cloud.firestore {
     }
 
     // ==========================================
-    // MEETINGS
+    // MEETINGS (Mutations via Backend Admin SDK only)
     // ==========================================
     match /meetings/{meetingId} {
 
       allow read: if request.auth != null
         && request.auth.uid in resource.data.participants;
 
-      allow create: if request.auth != null
-        && request.auth.uid in request.resource.data.participants;
-
-      allow update: if request.auth != null
-        && request.auth.uid in resource.data.participants
-        && request.resource.data.diff(resource.data)
-             .affectedKeys()
-             .hasOnly(['responses', 'updatedAt', 'status']);
-
-      allow delete: if false;
+      allow create, update, delete: if false;
     }
 
     // ==========================================
-    // NOTIFICATIONS
+    // NOTIFICATIONS (Created via Backend Admin SDK only)
     // ==========================================
     match /notifications/{notifId} {
 
@@ -143,68 +176,40 @@ service cloud.firestore {
         && resource.data.recipientId == request.auth.uid
         && request.resource.data.diff(resource.data)
              .affectedKeys()
-             .hasOnly(['read']);
+             .hasOnly(['read'])
+        && request.resource.data.read is bool;
 
-      allow create: if request.auth != null;
-
-      allow delete: if false;
+      allow create, delete: if false;
     }
 
     // ==========================================
-    // FCM TOKENS
+    // FCM TOKENS (Strict UID_web ownership)
     // ==========================================
     match /fcmTokens/{tokenId} {
 
-      allow read, write: if request.auth != null
-        && (resource == null || resource.data.userId == request.auth.uid)
-        && request.auth.uid == tokenId.split('_')[0];
+      allow read, delete: if request.auth != null
+        && tokenId == request.auth.uid + '_web'
+        && resource.data.userId == request.auth.uid;
 
       allow create: if request.auth != null
+        && tokenId == request.auth.uid + '_web'
+        && request.resource.data.userId == request.auth.uid;
+
+      allow update: if request.auth != null
+        && tokenId == request.auth.uid + '_web'
+        && resource.data.userId == request.auth.uid
         && request.resource.data.userId == request.auth.uid;
     }
 
     // ==========================================
-    // GROUP CODE RESERVATIONS
+    // GROUP CODE RESERVATIONS & RATE LIMITS (Backend Admin SDK only)
     // ==========================================
     match /groupCodes/{codeId} {
-      // Authenticated users can read individual code documents by ID.
-      // This is required for:
-      //   (a) availability checks  — client reads groupCodes/{CODE} to see if it exists
-      //   (b) join-by-code flow    — client reads groupCodes/{CODE} to get the groupId
-      //
-      // Enumeration risk: Firestore rules cannot distinguish a point-read from a
-      // collection-level query at the rule layer, but the client SDK will reject any
-      // collection-level query (list) that is not explicitly allowed. Since we do NOT
-      // grant `list` permission here — only `get` — a client can only read a document
-      // if it already knows the exact code. That is not meaningful enumeration because
-      // the user must already possess the code to look it up.
-      //
-      // The groupId field (a Firestore auto-ID) is revealed on a successful read.
-      // This is acceptable: a user who knows the code should be able to find the group.
-      allow get: if request.auth != null;
+      allow read, write: if false;
+    }
 
-      // Explicitly deny collection-level listing — no authenticated user can enumerate
-      // all codes. This rule is redundant (list is not granted above) but serves as
-      // documentation and a defence-in-depth measure.
-      allow list: if false;
-
-      // Any authenticated user can claim an unclaimed code.
-      // Firestore rejects this as an UPDATE (and rules deny updates) if the doc
-      // already exists — making the first writer the permanent owner.
-      allow create: if request.auth != null
-        // Code ID must be valid: 4–12 uppercase alphanumeric characters
-        && codeId.matches('^[A-Z0-9]{4,12}$')
-        // Document must contain exactly the two required fields
-        && request.resource.data.keys().hasAll(['groupId', 'createdAt'])
-        && request.resource.data.keys().hasOnly(['groupId', 'createdAt'])
-        && request.resource.data.groupId is string
-        && request.resource.data.groupId.size() > 0
-        && request.resource.data.createdAt is string;
-
-      // No client may update or delete a claimed code reservation.
-      // Old codes are intentionally kept as tombstones so former members can still
-      // join via an old code after regeneration. Admin cleanup via Firebase Console.
-      allow update, delete: if false;
+    match /groupRateLimits/{docId} {
+      allow read, write: if false;
     }
 
     // ==========================================
@@ -223,9 +228,13 @@ service cloud.firestore {
     }
 
     // ==========================================
-    // MEETING EMAILS (Backend Admin SDK only)
+    // MEETING EMAILS & ACTION TOKENS (Backend Admin SDK only)
     // ==========================================
     match /meetingEmails/{emailId} {
+      allow read, write: if false;
+    }
+
+    match /meetingActionTokens/{tokenHash} {
       allow read, write: if false;
     }
   }

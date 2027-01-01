@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UniSync Design System Preview</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body style="background: var(--canvas); padding: 24px; max-width: 960px; margin: 0 auto;">
+  <h1 class="ds-h1" style="margin-bottom: 8px;">UniSync Design System v2</h1>
+  <p class="ds-body" style="margin-bottom: 24px;">Temporary preview of all Phase 1 <code>.ds-</code> components.</p>
+
+  <section class="ds-card" style="margin-bottom: 20px;">
+    <h2 class="ds-h2" style="margin-bottom: 12px;">Typography</h2>
+    <p class="ds-h1">Heading 1 (.ds-h1)</p>
+    <p class="ds-h2" style="margin-top: 8px;">Heading 2 (.ds-h2)</p>
+    <p class="ds-body" style="margin-top: 8px;">Body text (.ds-body) — Upload your timetable, join your friends' squad, and see when everyone is free.</p>
+    <p class="ds-caption" style="margin-top: 8px;">Caption text (.ds-caption) — Only members of squads you join can see your timetable.</p>
+  </section>
+
+  <section class="ds-card" style="margin-bottom: 20px;">
+    <h2 class="ds-h2" style="margin-bottom: 12px;">Buttons &amp; States</h2>
+    <div style="display: flex; flex-wrap: wrap; gap: 10px;">
+      <button class="ds-btn ds-btn-primary">Primary</button>
+      <button class="ds-btn ds-btn-secondary">Secondary</button>
+      <button class="ds-btn ds-btn-ghost">Ghost</button>
+      <button class="ds-btn ds-btn-danger">Danger</button>
+      <button class="ds-btn ds-btn-primary" disabled style="opacity: 0.5; cursor: not-allowed;">Disabled</button>
+    </div>
+  </section>
+
+  <section class="ds-card" style="margin-bottom: 20px;">
+    <h2 class="ds-h2" style="margin-bottom: 12px;">Inputs &amp; Badges</h2>
+    <input class="ds-input" type="text" placeholder="Enter squad code (e.g. SQUAD24)" style="margin-bottom: 14px;" />
+    <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+      <span class="ds-badge">Default</span>
+      <span class="ds-badge ds-badge-success">Free now</span>
+      <span class="ds-badge ds-badge-warning">Pending</span>
+      <span class="ds-badge ds-badge-danger">Cancelled</span>
+    </div>
+  </section>
+
+  <section class="ds-card" style="margin-bottom: 20px;">
+    <h2 class="ds-h2" style="margin-bottom: 12px;">Tabs, Empty State &amp; Skeleton</h2>
+    <div class="ds-tabs" style="margin-bottom: 16px;">
+      <button class="ds-tab active">Overview</button>
+      <button class="ds-tab">Members</button>
+      <button class="ds-tab">Chat</button>
+    </div>
+    <div class="ds-empty-state" style="margin-bottom: 16px;">
+      <div class="ds-empty-state-icon">📅</div>
+      <p class="ds-body" style="margin-bottom: 12px;">No timetable yet</p>
+      <button class="ds-btn ds-btn-primary">Upload timetable</button>
+    </div>
+    <div class="ds-skeleton" style="height: 20px; width: 60%; margin-bottom: 8px;"></div>
+    <div class="ds-skeleton" style="height: 14px; width: 40%;"></div>
+  </section>
+</body>
+</html>

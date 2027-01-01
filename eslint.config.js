@@ -17,7 +17,7 @@ export default [
     },
   },
   {
-    files: ['api/**/*.js', 'vite.config.js', 'test-assistant.js'],
+    files: ['api/**/*.js', 'tests/**/*.js', 'vite.config.js', 'test-assistant.js'],
     languageOptions: {
       globals: {
         ...globals.node,

@@ -9,6 +9,7 @@ import { auth } from './db.js?v=10';
 let _activeGroupIdGetter = null;
 let _conversationTurn = null; // { user: string, assistant: string }
 let _isSending = false;
+let _assistantInitialized = false;
 
 // DOM Elements
 let drawerEl, overlayEl, fabEl, closeBtn, newChatBtn, messagesEl, formEl, inputEl, sendBtn, quotaEl, chipsContainerEl;
@@ -24,6 +25,9 @@ export function updateNavHeight() {
 
 export function initAssistant({ getActiveGroupId }) {
   _activeGroupIdGetter = getActiveGroupId;
+
+  if (_assistantInitialized) return;
+  _assistantInitialized = true;
 
   updateNavHeight();
   window.addEventListener('resize', updateNavHeight);

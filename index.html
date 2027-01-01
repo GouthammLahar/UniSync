@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport"
-    content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -26,7 +26,7 @@
   <meta http-equiv="Expires" content="0" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
     rel="stylesheet">
   <link rel="stylesheet" href="./style.css?v=13">
   <script type="importmap">
@@ -48,13 +48,14 @@
   <header class="site-nav" id="site-header">
     <div class="nav-container">
 
-      <!-- ── LEFT: Brand + Squad Pill ── -->
+      <!-- ── LEFT: Brand + Page Title + Squad Pill ── -->
       <div class="nav-left">
         <a href="#" class="brand-block" id="nav-brand-link" aria-label="UniSync Home">
           <img src="/brand/02-symbol-transparent.png" alt="UniSync Symbol" class="brand-logo-icon" width="32"
             height="32" />
           <img src="/brand/04-wordmark-only-transparent.png?v=2" alt="UniSync" class="brand-wordmark-img" height="22" />
         </a>
+        <div class="topbar-page-title hidden" id="topbar-page-title">Today</div>
         <!-- Squad Switcher Pill -->
         <div class="squad-selector-pill hidden" id="squad-pill-wrapper">
           <span class="squad-pulse-indicator"></span>
@@ -67,7 +68,7 @@
       </div>
 
       <!-- ── CENTER: Public Nav (Logged Out) ── -->
-      <nav class="nav-links-wrap" id="public-nav-links">
+      <nav class="nav-links-wrap" id="public-nav-links" aria-label="Public navigation">
         <a href="#features" class="nav-link">Features</a>
         <a href="#how-it-works" class="nav-link">How It Works</a>
         <a href="#free-time-engine" class="nav-link">Free-Time Engine</a>
@@ -89,19 +90,6 @@
           </svg>
           Sign In with Google
         </button>
-      </nav>
-
-      <!-- ── CENTER: App Nav Rail (Logged In, Desktop) ── -->
-      <nav class="app-segmented-nav hidden" id="app-nav-links">
-        <button class="nav-link active" data-target="dashboard-view">Workspace</button>
-        <button class="nav-link" data-target="upload-view">My Timetable</button>
-        <button class="nav-link" data-target="free-slots-view">Free Slots</button>
-        <button class="nav-link" data-target="squad-view">Squad</button>
-        <button class="nav-link" data-target="find-view">Find Friends</button>
-        <button class="nav-link" data-target="groups-view">My Squads</button>
-        <button class="nav-link" data-target="meetings-view">Meetings</button>
-        <button class="nav-link" id="nav-assistant-btn" type="button" title="Campus Assistant"><span>✨</span>
-          Assistant</button>
       </nav>
 
       <!-- ── RIGHT: Notification Bell + User Menu (Logged In) ── -->
@@ -187,6 +175,107 @@
     </div>
   </header>
 
+  <div id="network-status-banner" class="network-status-banner hidden" role="status" aria-live="polite">
+    <span id="network-status-text"></span>
+  </div>
+
+  <!-- ── DESKTOP APP SIDEBAR (Logged In, Linear/Notion-style Rail) ── -->
+  <aside class="app-sidebar hidden" id="app-nav-links" aria-label="Main navigation">
+    <div class="sidebar-brand">
+      <img src="/brand/02-symbol-transparent.png" alt="UniSync" width="28" height="28" />
+      <img src="/brand/04-wordmark-only-transparent.png?v=2" alt="UniSync" height="20" />
+    </div>
+
+    <div class="sidebar-section">
+      <span class="sidebar-section-label">Core</span>
+      <button class="nav-link active" data-target="dashboard-view">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="3" width="7" height="9" rx="1.5"></rect>
+          <rect x="14" y="3" width="7" height="5" rx="1.5"></rect>
+          <rect x="14" y="12" width="7" height="9" rx="1.5"></rect>
+          <rect x="3" y="16" width="7" height="5" rx="1.5"></rect>
+        </svg>
+        <span>Today</span>
+      </button>
+      <button class="nav-link" data-target="upload-view">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="4" width="18" height="18" rx="2"></rect>
+          <line x1="16" y1="2" x2="16" y2="6"></line>
+          <line x1="8" y1="2" x2="8" y2="6"></line>
+          <line x1="3" y1="10" x2="21" y2="10"></line>
+        </svg>
+        <span>Timetable</span>
+      </button>
+      <button class="nav-link" data-target="squad-view">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+          <circle cx="9" cy="7" r="4"></circle>
+          <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+          <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+        </svg>
+        <span>Squad</span>
+      </button>
+      <button class="nav-link" data-target="meetings-view">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M8 2v4"></path>
+          <path d="M16 2v4"></path>
+          <rect x="3" y="4" width="18" height="18" rx="2"></rect>
+          <path d="M3 10h18"></path>
+          <path d="M8 14h.01"></path>
+          <path d="M12 14h.01"></path>
+          <path d="M16 14h.01"></path>
+        </svg>
+        <span>Meetings</span>
+      </button>
+    </div>
+
+    <div class="sidebar-section">
+      <span class="sidebar-section-label">Discovery &amp; Groups</span>
+      <button class="nav-link" data-target="free-slots-view">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+        </svg>
+        <span>Free Slots</span>
+      </button>
+      <button class="nav-link" data-target="find-view">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="8"></circle>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+        <span>Find Friends</span>
+      </button>
+      <button class="nav-link" data-target="right-now-view">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="10"></circle>
+          <polyline points="12 6 12 12 16 14"></polyline>
+        </svg>
+        <span>Live Tracker</span>
+      </button>
+      <button class="nav-link" data-target="groups-view">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+        </svg>
+        <span>Manage Squads</span>
+      </button>
+    </div>
+
+    <div class="sidebar-footer">
+      <button class="nav-link sidebar-assistant-btn" id="nav-assistant-btn" type="button" title="Campus Assistant">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"></path>
+        </svg>
+        <span>Campus Assistant</span>
+      </button>
+      <button class="nav-link" data-target="profile-view">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+        </svg>
+        <span>Settings</span>
+      </button>
+    </div>
+  </aside>
+
   <!-- ── MAIN CONTENT CONTAINER ────────────────────── -->
   <main id="main-content">
 
@@ -226,6 +315,11 @@
             Get Started with Google
           </button>
           <a href="#how-it-works" class="btn-secondary btn-lg">Explore How It Works</a>
+        </div>
+        <div class="hero-trust-strip">
+          <span>Invite-only private squads</span>
+          <span>LPU Excel &amp; Universal .ics</span>
+          <span>Minute-accurate free windows</span>
         </div>
 
         <!-- Bespoke Schedule Convergence Visual -->
@@ -473,35 +567,55 @@
             </ul>
           </div>
           <div class="interactive-mockup">
-            <div class="mockup-tab-bar">
-              <span class="mockup-tab active">Excel Parse</span>
-              <span class="mockup-tab">Manual Edit</span>
+            <div class="mockup-tab-bar" role="tablist" aria-label="Import mode preview">
+              <button type="button" class="mockup-tab active" data-mockup-tab="excel" role="tab" aria-selected="true">Excel Parse</button>
+              <button type="button" class="mockup-tab" data-mockup-tab="manual" role="tab" aria-selected="false">Manual Edit</button>
             </div>
-            <div
+            <div id="mockup-panel-excel"
               style="background:var(--canvas); border-radius:var(--r-md); padding:16px; border:1px solid var(--border);">
               <div
-                style="display:flex; justify-content:space-between; margin-bottom:12px; font-size:0.78rem; font-weight:700; color:var(--ink-muted);">
+                style="display:flex; justify-content:space-between; gap:10px; margin-bottom:12px; font-size:0.78rem; font-weight:700; color:var(--ink-muted);">
                 <span>DAY &amp; TIME</span>
                 <span>SUBJECT</span>
                 <span>ROOM</span>
               </div>
               <div
-                style="display:flex; justify-content:space-between; padding:8px 0; border-top:1px solid var(--border); font-size:0.84rem;">
+                style="display:flex; justify-content:space-between; gap:10px; padding:8px 0; border-top:1px solid var(--border); font-size:0.84rem;">
                 <span>Mon • 08:30 – 09:20</span>
                 <strong>Data Structures</strong>
-                <span style="color:var(--forest);">📍 36-809</span>
+                <span style="color:var(--forest); white-space:nowrap;">36-809</span>
               </div>
               <div
-                style="display:flex; justify-content:space-between; padding:8px 0; border-top:1px solid var(--border); font-size:0.84rem;">
+                style="display:flex; justify-content:space-between; gap:10px; padding:8px 0; border-top:1px solid var(--border); font-size:0.84rem;">
                 <span>Mon • 10:20 – 11:10</span>
                 <strong>Algorithms</strong>
-                <span style="color:var(--forest);">📍 34-201</span>
+                <span style="color:var(--forest); white-space:nowrap;">34-201</span>
               </div>
               <div
-                style="display:flex; justify-content:space-between; padding:8px 0; border-top:1px solid var(--border); font-size:0.84rem;">
+                style="display:flex; justify-content:space-between; gap:10px; padding:8px 0; border-top:1px solid var(--border); font-size:0.84rem;">
                 <span>Mon • 13:40 – 15:20</span>
                 <strong>Operating Systems Lab</strong>
-                <span style="color:var(--forest);">📍 Lab 4</span>
+                <span style="color:var(--forest); white-space:nowrap;">Lab 4</span>
+              </div>
+            </div>
+            <div id="mockup-panel-manual" class="hidden"
+              style="background:var(--canvas); border-radius:var(--r-md); padding:16px; border:1px solid var(--border);">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                <strong style="font-size:0.86rem; color:var(--ink);">Quick Class Builder</strong>
+                <span style="font-size:0.72rem; color:var(--forest); font-weight:700;">+ Any University</span>
+              </div>
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; font-size:0.8rem;">
+                <div style="background:#fff; border:1px solid var(--border); border-radius:8px; padding:8px 10px;">
+                  <div style="font-size:0.68rem; color:var(--ink-muted); font-weight:700;">SUBJECT</div>
+                  <div style="font-weight:600; color:var(--ink);">CS204 Databases</div>
+                </div>
+                <div style="background:#fff; border:1px solid var(--border); border-radius:8px; padding:8px 10px;">
+                  <div style="font-size:0.68rem; color:var(--ink-muted); font-weight:700;">TIME WINDOW</div>
+                  <div style="font-weight:600; color:var(--ink);">Tue • 11:00 – 12:15</div>
+                </div>
+              </div>
+              <div style="margin-top:10px; font-size:0.76rem; color:var(--ink-secondary);">
+                Also supports universal <strong>.ics</strong> calendar exports from Google, Apple &amp; Outlook.
               </div>
             </div>
           </div>
@@ -651,7 +765,7 @@
 
 
     <!-- ====================================================
-           VIEW 1: PERSONAL STUDENT WORKSPACE / DASHBOARD
+           VIEW 1: PERSONAL STUDENT WORKSPACE / TODAY
       ==================================================== -->
     <section id="dashboard-view" class="view">
       <div class="dashboard-hero-banner">
@@ -659,13 +773,16 @@
           <h2 id="dash-greeting">Good day, Student</h2>
           <p id="dash-date-str">Loading campus date and active squad...</p>
         </div>
-        <div class="pulse-badge-card" id="dash-pulse-badge">
-          <div class="shared-pulse-dot" id="dash-pulse-dot"></div>
-          <div>
-            <strong id="dash-live-status-title" style="font-size:0.92rem; display:block;">Checking presence...</strong>
-            <span id="dash-live-status-sub" style="font-size:0.78rem; color:var(--ink-muted);">Updating live
-              schedule</span>
+        <div class="dashboard-hero-actions">
+          <div class="pulse-badge-card" id="dash-pulse-badge">
+            <div class="shared-pulse-dot" id="dash-pulse-dot"></div>
+            <div>
+              <strong id="dash-live-status-title" style="font-size:0.86rem; display:block;">Checking presence...</strong>
+              <span id="dash-live-status-sub" style="font-size:0.75rem; color:var(--ink-muted);">Updating live schedule</span>
+            </div>
           </div>
+          <button type="button" class="btn-primary btn-sm" id="dash-quick-add-class-btn">+ Add Class</button>
+          <button type="button" class="btn-secondary btn-sm" id="dash-quick-meeting-btn">Schedule Meeting</button>
         </div>
       </div>
 
@@ -680,44 +797,49 @@
           <span class="metric-val" id="metric-squad-count">0</span>
         </div>
         <div class="metric-box">
-          <span class="metric-label">Squad Free Right Now</span>
+          <span class="metric-label">Free Right Now</span>
           <span class="metric-val" id="metric-free-now" style="color:var(--forest);">0</span>
         </div>
-        <div class="metric-box">
-          <span class="metric-label">Squad Invite Code</span>
+        <div class="metric-box metric-box-code">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+            <span class="metric-label">Squad Invite Code</span>
+            <button type="button" class="metric-copy-btn" id="dash-copy-code-btn" title="Copy squad invite code">Copy</button>
+          </div>
           <span class="metric-val" id="metric-invite-code"
-            style="font-family:var(--font-mono); font-size:1.25rem;">—</span>
+            style="font-family:var(--font-mono); font-size:1.2rem;">—</span>
         </div>
       </div>
 
-      <!-- Today's Schedule Card -->
-      <div class="card">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:var(--space-4);">
-          <div>
-            <h3 style="font-size:1.25rem; margin-bottom:2px;">Today's Classes</h3>
-            <p style="font-size:0.82rem; color:var(--ink-muted);">Chronological periods for today</p>
+      <!-- 2-Column Workspace Grid -->
+      <div class="dashboard-main-grid">
+        <!-- Today's Schedule Card -->
+        <div class="card">
+          <div class="card-head-row">
+            <div>
+              <h3>Today's Schedule</h3>
+              <p>Chronological periods for today</p>
+            </div>
+            <button class="btn-secondary btn-sm" id="dash-view-full-timetable">Full Week &rarr;</button>
           </div>
-          <button class="btn-secondary btn-sm" id="dash-view-full-timetable">View Full Week &rarr;</button>
-        </div>
-        <div id="dash-today-schedule-list" class="slot-list">
-          <div class="empty-state" style="padding:2rem 1rem; text-align:center; color:var(--ink-muted);">
-            Loading today's classes...
+          <div id="dash-today-schedule-list" class="slot-list">
+            <div class="empty-state" style="padding:2rem 1rem; text-align:center; color:var(--ink-muted);">
+              Loading today's classes...
+            </div>
           </div>
         </div>
-      </div>
 
-      <!-- Squad Availability Right Now -->
-      <div class="card">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:var(--space-4);">
-          <div>
-            <h3 style="font-size:1.25rem; margin-bottom:2px;">Squad Members Right Now</h3>
-            <p style="font-size:0.82rem; color:var(--ink-muted);">Live presence across your campus squad</p>
+        <!-- Squad Availability Right Now -->
+        <div class="card">
+          <div class="card-head-row">
+            <div>
+              <h3>Squad Live Pulse</h3>
+              <p>Who is free or in class right now</p>
+            </div>
+            <button class="btn-primary btn-sm" id="dash-find-free-slots-btn">Find Free Time</button>
           </div>
-          <button class="btn-primary btn-sm" id="dash-find-free-slots-btn">Find Common Free Time</button>
-        </div>
-        <div id="dash-squad-presence-list"
-          style="display:grid; grid-template-columns:repeat(auto-fill, minmax(240px, 1fr)); gap:10px;">
-          <div style="color:var(--ink-muted); font-size:0.86rem;">Checking squad presence...</div>
+          <div id="dash-squad-presence-list" class="dash-presence-grid">
+            <div style="color:var(--ink-muted); font-size:0.86rem;">Checking squad presence...</div>
+          </div>
         </div>
       </div>
     </section>
@@ -756,16 +878,24 @@
         <div id="upload-form" class="hidden"
           style="margin-bottom:var(--space-8); padding-bottom:var(--space-6); border-bottom:1px solid var(--border);">
 
-          <!-- Excel Drop Zone -->
+          <div class="input-group" style="max-width:420px; margin-bottom:var(--space-4);">
+            <label for="upload-institution-select">University / Timetable Format</label>
+            <select id="upload-institution-select">
+              <option value="lpu">Lovely Professional University (LPU) — Excel (.xlsx) or .ics</option>
+              <option value="other">Other University — Universal Calendar (.ics) / Manual</option>
+            </select>
+          </div>
+
+          <!-- Excel / Calendar Drop Zone -->
           <div id="tab-panel-excel" class="tab-panel">
             <div class="file-drop-area" id="file-drop-area">
               <span class="drop-icon">📊</span>
-              <span class="drop-text">Drag &amp; drop your timetable file (.xlsx)<br><small
+              <span class="drop-text">Drag &amp; drop your timetable file (.xlsx or .ics)<br><small
                   style="color:var(--ink-muted);">or click to browse from device</small></span>
               <input type="file" id="timetable-file"
-                accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" />
+                accept=".xlsx,.xls,.ics,text/calendar,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" />
             </div>
-            <p class="excel-format-hint">Supported format: LPU <code>.xlsx</code> timetable with Day columns, Timing, Course, Room, and Type.</p>
+            <p class="excel-format-hint" id="excel-format-hint">Supported format: LPU <code>.xlsx</code> or universal <code>.ics</code> calendar export.</p>
           </div>
 
           <!-- Parsing Status Spinner -->
@@ -807,9 +937,18 @@
                 <tbody id="preview-tbody"></tbody>
               </table>
             </div>
-            <div style="display:flex; gap:var(--space-3); margin-top:var(--space-4);">
-              <button id="save-timetable-btn" class="btn-primary">✓ Looks good, Save Timetable</button>
-              <button id="reupload-btn" class="btn-secondary">↩ Cancel</button>
+            <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:var(--space-3); margin-top:var(--space-4);">
+              <div class="input-group" style="margin:0; min-width:240px;">
+                <label for="import-save-mode" style="font-size:0.78rem; margin-bottom:4px;">Import Mode</label>
+                <select id="import-save-mode">
+                  <option value="replace">Replace existing timetable</option>
+                  <option value="merge">Merge with existing timetable (preserve &amp; skip duplicates)</option>
+                </select>
+              </div>
+              <div style="display:flex; gap:var(--space-3);">
+                <button id="save-timetable-btn" class="btn-primary">✓ Looks good, Save Timetable</button>
+                <button id="reupload-btn" class="btn-secondary">↩ Cancel</button>
+              </div>
             </div>
           </div>
         </div>
@@ -841,7 +980,7 @@
                   + Add Class Row
                 </button>
                 <button id="table-editor-save-btn" type="button" class="btn-primary btn-sm">
-                  💾 Save All Changes
+                  Save All Changes
                 </button>
               </div>
             </div>
@@ -866,11 +1005,10 @@
 
           <div
             style="margin-top: var(--space-6); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-            <span style="font-size:0.8rem; color:var(--ink-muted);">💡 Tip: Click any class card in Matrix or Day view
-              to edit or delete it immediately.</span>
+            <span style="font-size:0.8rem; color:var(--ink-muted);">Tip: Click any class card in Matrix or Day view to edit or delete it immediately.</span>
             <button id="trigger-update-btn" class="btn-secondary btn-sm"
               style="color:var(--terracotta); border-color:var(--terracotta);">
-              🗑️ Clear &amp; Re-import
+              Clear &amp; Re-import
             </button>
           </div>
         </div>
@@ -1023,10 +1161,19 @@
       <!-- Squad Subtabs (Status vs Chat) -->
       <div class="squad-tabs-bar">
         <button id="squad-subtab-status-btn" class="squad-subtab-btn active" type="button">
-          👥 Squad Status
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+            <circle cx="9" cy="7" r="4"></circle>
+            <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+            <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+          </svg>
+          Squad Status
         </button>
         <button id="squad-subtab-chat-btn" class="squad-subtab-btn" type="button">
-          💬 Squad Chat
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+          </svg>
+          Squad Chat
         </button>
       </div>
 
@@ -1212,9 +1359,14 @@
       </div>
 
       <!-- Create & Join Cards -->
-      <div class="editorial-grid-3" style="grid-template-columns:1fr 1fr; margin-bottom:var(--space-8);">
+      <div class="squad-create-join-grid">
         <div class="card" style="margin-bottom:0;">
-          <div style="font-size:1.6rem; margin-bottom:8px;">➕</div>
+          <div class="ui-icon-badge" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="12" y1="5" x2="12" y2="19"></line>
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+            </svg>
+          </div>
           <h3 style="margin-bottom:4px;">Create New Squad</h3>
           <p style="font-size:0.86rem; margin-bottom:var(--space-4);">Start a private, invite-only group for your
             friends.</p>
@@ -1240,13 +1392,17 @@
         </div>
 
         <div class="card" style="margin-bottom:0;">
-          <div style="font-size:1.6rem; margin-bottom:8px;">🔑</div>
+          <div class="ui-icon-badge" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"></path>
+            </svg>
+          </div>
           <h3 style="margin-bottom:4px;">Join a Squad</h3>
           <p style="font-size:0.86rem; margin-bottom:var(--space-4);">Enter your squad's joining code shared by your
             friend.</p>
           <input type="text" id="join-group-code" placeholder="e.g. STUDYBUDDIES or CAMP1234"
             style="font-family:var(--font-mono); text-transform:uppercase; letter-spacing:2px; margin-bottom:var(--space-3);" />
-          <button id="join-group-btn" class="btn-primary" style="width:100%; background:var(--forest-dark);">Join
+          <button id="join-group-btn" class="btn-primary" style="width:100%; background:var(--midnight); border-color:var(--midnight);">Join
             Squad</button>
         </div>
       </div>
@@ -1288,9 +1444,22 @@
             <input type="text" id="profile-program" placeholder="e.g. B.Tech Computer Science" />
           </div>
 
-          <div class="form-group" style="margin-bottom:var(--space-6);">
+          <div class="form-group" style="margin-bottom:var(--space-4);">
             <label for="profile-batch">Section / Batch (Optional)</label>
             <input type="text" id="profile-batch" placeholder="e.g. K22AA / 2026" />
+          </div>
+
+          <div class="form-group" style="margin-bottom:var(--space-4);">
+            <label for="profile-institution-select">University / Timetable Adapter</label>
+            <select id="profile-institution-select">
+              <option value="lpu">Lovely Professional University (LPU) — Excel &amp; .ics</option>
+              <option value="other">Other University — Universal Calendar (.ics) &amp; Manual</option>
+            </select>
+          </div>
+
+          <div class="form-group" style="margin-bottom:var(--space-6);">
+            <label for="profile-timezone-select">Preferred Timezone (IANA)</label>
+            <select id="profile-timezone-select"></select>
           </div>
 
           <button type="submit" class="btn-primary" id="save-profile-btn">Save Profile</button>
@@ -1299,6 +1468,59 @@
             <span id="profile-status-text"></span>
           </div>
         </form>
+      </div>
+    </section>
+
+    <!-- ====================================================
+           VIEW: MEETINGS — Smart Meeting Scheduler
+      ==================================================== -->
+    <section id="meetings-view" class="view">
+      <div class="view-container">
+        <div class="meetings-page-header">
+          <div>
+            <h1 class="view-heading">Meetings</h1>
+            <p class="view-subheading">Schedule, track and coordinate meetings with your squad.</p>
+          </div>
+          <div class="meetings-header-actions" style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+            <button class="gmail-connect-btn" id="gmail-connect-btn" type="button"
+              title="Connect Gmail to send meeting invitations from your address">
+              <span class="gmail-status-dot"></span>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
+                <polyline points="22,6 12,13 2,6"></polyline>
+              </svg>
+              <span id="gmail-connect-btn-text">Connect Gmail</span>
+            </button>
+            <button class="btn-primary" id="schedule-meeting-btn">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <line x1="12" y1="5" x2="12" y2="19"></line>
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+              </svg>
+              Schedule Meeting
+            </button>
+          </div>
+        </div>
+        <div class="meetings-tab-bar">
+          <button class="meeting-tab-btn active" data-tab="upcoming">Upcoming</button>
+          <button class="meeting-tab-btn" data-tab="invitations">Invitations <span
+              class="meeting-invitations-badge hidden" id="meeting-invitations-badge">0</span></button>
+          <button class="meeting-tab-btn" data-tab="created">My Meetings</button>
+          <button class="meeting-tab-btn" data-tab="past">Past</button>
+        </div>
+        <div class="meetings-tab-content">
+          <div id="meetings-upcoming-panel" class="meetings-tab-panel active">
+            <div id="meetings-upcoming-list"></div>
+          </div>
+          <div id="meetings-invitations-panel" class="meetings-tab-panel">
+            <div id="meetings-invitations-list"></div>
+          </div>
+          <div id="meetings-created-panel" class="meetings-tab-panel">
+            <div id="meetings-created-list"></div>
+          </div>
+          <div id="meetings-past-panel" class="meetings-tab-panel">
+            <div id="meetings-past-list"></div>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -1378,7 +1600,7 @@
 
         <div class="modal-actions" style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
           <button type="button" id="delete-class-btn" class="btn-terracotta btn-sm hidden" style="margin-right:auto;">
-            🗑️ Delete Class
+            Delete Class
           </button>
           <div style="display:flex; gap:8px; margin-left:auto;">
             <button type="button" class="btn-secondary btn-sm" id="cancel-manual-class-btn">Cancel</button>
@@ -1428,59 +1650,6 @@
 
 
 
-
-  <!-- ====================================================
-         VIEW: MEETINGS — Smart Meeting Scheduler
-    ==================================================== -->
-  <section id="meetings-view" class="view">
-    <div class="view-container">
-      <div class="meetings-page-header">
-        <div>
-          <h1 class="view-heading">Meetings</h1>
-          <p class="view-subheading">Schedule, track and coordinate meetings with your squad.</p>
-        </div>
-        <div class="meetings-header-actions" style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-          <button class="gmail-connect-btn" id="gmail-connect-btn" type="button"
-            title="Connect Gmail to send meeting invitations from your address">
-            <span class="gmail-status-dot"></span>
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
-              <polyline points="22,6 12,13 2,6"></polyline>
-            </svg>
-            <span id="gmail-connect-btn-text">Connect Gmail</span>
-          </button>
-          <button class="btn-primary" id="schedule-meeting-btn">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-              <line x1="12" y1="5" x2="12" y2="19"></line>
-              <line x1="5" y1="12" x2="19" y2="12"></line>
-            </svg>
-            Schedule Meeting
-          </button>
-        </div>
-      </div>
-      <div class="meetings-tab-bar">
-        <button class="meeting-tab-btn active" data-tab="upcoming">Upcoming</button>
-        <button class="meeting-tab-btn" data-tab="invitations">Invitations <span
-            class="meeting-invitations-badge hidden" id="meeting-invitations-badge">0</span></button>
-        <button class="meeting-tab-btn" data-tab="created">My Meetings</button>
-        <button class="meeting-tab-btn" data-tab="past">Past</button>
-      </div>
-      <div class="meetings-tab-content">
-        <div id="meetings-upcoming-panel" class="meetings-tab-panel active">
-          <div id="meetings-upcoming-list"></div>
-        </div>
-        <div id="meetings-invitations-panel" class="meetings-tab-panel">
-          <div id="meetings-invitations-list"></div>
-        </div>
-        <div id="meetings-created-panel" class="meetings-tab-panel">
-          <div id="meetings-created-list"></div>
-        </div>
-        <div id="meetings-past-panel" class="meetings-tab-panel">
-          <div id="meetings-past-list"></div>
-        </div>
-      </div>
-    </div>
-  </section>
 
   <!-- ====================================================
          MODAL: MEETING CREATION (Multi-Step)
@@ -1604,54 +1773,41 @@
     </div>
   </div>
 
-  <!-- ── MOBILE BOTTOM APP BAR (Future App Ready) ── -->
-  <nav class="mobile-app-bar hidden" id="mobile-app-bar">
-    <button class="mobile-tab-btn active" data-target="dashboard-view" title="Workspace">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-        <rect x="3" y="3" width="7" height="9" rx="1"></rect>
-        <rect x="14" y="3" width="7" height="5" rx="1"></rect>
-        <rect x="14" y="12" width="7" height="9" rx="1"></rect>
-        <rect x="3" y="16" width="7" height="5" rx="1"></rect>
+  <!-- ── MOBILE BOTTOM APP BAR (4-Tab Native App Shell) ── -->
+  <nav class="mobile-app-bar hidden" id="mobile-app-bar" aria-label="Mobile navigation">
+    <button class="mobile-tab-btn active" data-target="dashboard-view" title="Today">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="3" width="7" height="9" rx="1.5"></rect>
+        <rect x="14" y="3" width="7" height="5" rx="1.5"></rect>
+        <rect x="14" y="12" width="7" height="9" rx="1.5"></rect>
+        <rect x="3" y="16" width="7" height="5" rx="1.5"></rect>
       </svg>
-      <span>Workspace</span>
+      <span>Today</span>
     </button>
     <button class="mobile-tab-btn" data-target="upload-view" title="Timetable">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-        <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="4" width="18" height="18" rx="2"></rect>
         <line x1="16" y1="2" x2="16" y2="6"></line>
         <line x1="8" y1="2" x2="8" y2="6"></line>
         <line x1="3" y1="10" x2="21" y2="10"></line>
       </svg>
       <span>Timetable</span>
     </button>
-    <button class="mobile-tab-btn" data-target="free-slots-view" title="Free Slots">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-        <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
-      </svg>
-      <span>Free Slots</span>
-    </button>
-    <button class="mobile-tab-btn" data-target="find-view" title="Friends">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+    <button class="mobile-tab-btn" data-target="squad-view" title="Squad">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
         <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
         <circle cx="9" cy="7" r="4"></circle>
         <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
         <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
       </svg>
-      <span>Friends</span>
-    </button>
-    <button class="mobile-tab-btn" data-target="groups-view" title="Squads">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-      </svg>
-      <span>Squads</span>
+      <span>Squad</span>
     </button>
     <button class="mobile-tab-btn" data-target="meetings-view" title="Meetings">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-        <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
-        <line x1="16" y1="2" x2="16" y2="6"></line>
-        <line x1="8" y1="2" x2="8" y2="6"></line>
-        <line x1="3" y1="10" x2="21" y2="10"></line>
-        <circle cx="12" cy="16" r="2"></circle>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M8 2v4"></path>
+        <path d="M16 2v4"></path>
+        <rect x="3" y="4" width="18" height="18" rx="2"></rect>
+        <path d="M3 10h18"></path>
       </svg>
       <span>Meetings</span>
     </button>
@@ -1741,7 +1897,7 @@
   </aside>
 
   <!-- ── TOAST NOTIFICATIONS (Doherty Threshold & Instant Feedback) ── -->
-  <div id="toast-container" class="toast-container"></div>
+  <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
 
   <!-- Application Module Entry Point -->
   <script type="module" src="./app.js?v=11"></script>

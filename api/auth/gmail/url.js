@@ -4,7 +4,7 @@
  * Requires: Authorization: Bearer <FirebaseIdToken>
  */
 
-import { verifyToken } from '../../_utils/admin.js';
+import { verifyToken, isAuthError } from '../../_utils/admin.js';
 import { createSignedState, getRedirectUri } from '../../_utils/gmail.js';
 
 export default async function handler(req, res) {
@@ -45,7 +45,7 @@ export default async function handler(req, res) {
     });
   } catch (err) {
     console.error('[api/auth/gmail/url] Error:', err.message);
-    const status = err.message?.includes('token') ? 401 : 500;
+    const status = isAuthError(err) ? 401 : 500;
     return res.status(status).json({ error: err.message });
   }
 }

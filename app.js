@@ -1,26 +1,34 @@
 import { inject, pageview } from '@vercel/analytics';
 import { 
-  auth, loginWithGoogle, logoutUser, onAuthChange,
+  auth, loginWithGoogle, loginWithEmulatorTestAccount, logoutUser, onAuthChange,
   createGroup, joinGroup, leaveGroup, getUserGroups,
-  deleteGroup, kickMember,
+  deleteGroup, kickMember, regenerateGroupCode,
   getGroupProfile, updateGroupProfile, saveGroupSchedule, deleteGroupSchedule,
   getFriendSchedule, getAllGroupStudents, searchGroupFriends, getGroupSquadStatus, getGroupMemberCount,
   checkCodeAvailability
 } from './db.js?v=10';
-import { parseLpuExcel } from './timetable-parser.js?v=10';
 import {
   normaliseTime,
   timeToMinutes,
   formatTime12,
   formatDuration,
   findCommonFreeSlots,
-  checkStudentBusy
+  checkStudentBusy,
+  mergeTimetableSchedules
 } from './schedule-utils.js?v=10';
-import { initMeetingsModule, enterMeetingsView, cleanupMeetingsModule } from './meetings.js?v=10';
+import { initMeetingsModule, enterMeetingsView, cleanupMeetingsModule, refreshGmailStatus } from './meetings.js?v=10';
 import { initNotificationBell, cleanupNotificationBell } from './notifications.js?v=10';
 import { initAssistant, toggleAssistantFab, closeAssistantDrawer } from './assistant.js?v=11';
 import { initSquadChat, switchSquadSubtab, openSquadChat, closeSquadChatListener } from './squad-chat.js?v=10';
 import { registerServiceWorker } from './fcm.js?v=10';
+import { classifyError, isNavigatorOnline } from './network-utils.js';
+import {
+  DEFAULT_INSTITUTION_ID,
+  COMMON_TIMEZONES,
+  getInstitutionConfig,
+  getSafeTimeZonePreference,
+  parseTimetableForInstitution
+} from './institution-config.js';
 
 // Initialize Vercel Web Analytics exactly once
 inject();
@@ -86,12 +94,40 @@ document.addEventListener('DOMContentLoaded', () => {
   // Initial active view in index.html is landing-view (already recorded on initial load by inject())
   let currentActiveViewId = 'landing-view';
 
+  const VIEWS_META = {
+    'dashboard-view': 'Today',
+    'upload-view': 'My Timetable',
+    'squad-view': 'Squad',
+    'free-slots-view': 'Free Slots',
+    'find-view': 'Find Friends',
+    'right-now-view': 'Live Tracker',
+    'groups-view': 'Manage Squads',
+    'meetings-view': 'Meetings',
+    'profile-view': 'Profile & Settings'
+  };
+  const SQUAD_HUB_VIEWS = new Set([
+    'squad-view', 'free-slots-view', 'find-view', 'right-now-view', 'groups-view'
+  ]);
+  const topbarPageTitle = document.getElementById('topbar-page-title');
+
   function switchView(targetId) {
     if (window.location.hash) {
       history.replaceState(null, '', window.location.pathname);
     }
-    navBtns.forEach(b => b.classList.toggle('active', b.getAttribute('data-target') === targetId));
+    const mobileTarget = SQUAD_HUB_VIEWS.has(targetId) ? 'squad-view' : targetId;
+    navBtns.forEach(b => {
+      const btnTarget = b.getAttribute('data-target');
+      const isMobileTab = b.classList.contains('mobile-tab-btn');
+      b.classList.toggle('active', isMobileTab ? btnTarget === mobileTarget : btnTarget === targetId);
+    });
     views.forEach(v => v.classList.toggle('active', v.id === targetId));
+
+    if (topbarPageTitle && VIEWS_META[targetId]) {
+      topbarPageTitle.textContent = VIEWS_META[targetId];
+    }
+    document.querySelectorAll('.squad-mobile-hub-pill').forEach(pill => {
+      pill.classList.toggle('active', pill.getAttribute('data-target') === targetId);
+    });
 
     // Track SPA pageview on route change (avoid duplicate events for the same view)
     if (targetId && targetId !== currentActiveViewId) {
@@ -114,15 +150,20 @@ document.addEventListener('DOMContentLoaded', () => {
     if (targetId === 'groups-view')     renderGroupsDashboard();
     if (targetId === 'right-now-view')  renderLiveTracker();
     if (targetId === 'meetings-view')   enterMeetingsView();
+    if (targetId === 'free-slots-view') renderFreeSlotsFriends();
+    if (targetId === 'profile-view')    hydrateProfileForm();
     if (targetId === 'find-view') {
       if (activeGroupId) executeFriendSearch(searchInput ? searchInput.value : '');
     }
     if (targetId === 'squad-view') {
       const chatPane = document.getElementById('squad-chat-pane');
-      if (chatPane && !chatPane.classList.contains('hidden')) {
+      const isChatOpen = chatPane && !chatPane.classList.contains('hidden');
+      document.body.classList.toggle('squad-chat-open', Boolean(isChatOpen));
+      if (isChatOpen) {
         openSquadChat(activeGroupId);
       }
     } else {
+      document.body.classList.remove('squad-chat-open');
       // Unsubscribe from real-time squad chat when leaving squad-view to preserve free-tier quota
       closeSquadChatListener();
     }
@@ -136,6 +177,32 @@ document.addEventListener('DOMContentLoaded', () => {
       if (target) switchView(target);
     });
   });
+
+  // Mobile Squad Hub sub-navigation strip (shown on <= 860px inside Squad-related views)
+  const squadHubItems = [
+    { id: 'squad-view', label: 'Squad & Chat' },
+    { id: 'free-slots-view', label: 'Free Slots' },
+    { id: 'find-view', label: 'Find Friends' },
+    { id: 'right-now-view', label: 'Live' },
+    { id: 'groups-view', label: 'Manage Squads' }
+  ];
+  for (const item of squadHubItems) {
+    const viewEl = document.getElementById(item.id);
+    if (!viewEl) continue;
+    const strip = document.createElement('div');
+    strip.className = 'squad-mobile-hub';
+    strip.setAttribute('aria-label', 'Squad tools');
+    for (const opt of squadHubItems) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `squad-mobile-hub-pill${opt.id === item.id ? ' active' : ''}`;
+      btn.setAttribute('data-target', opt.id);
+      btn.textContent = opt.label;
+      btn.addEventListener('click', () => switchView(opt.id));
+      strip.appendChild(btn);
+    }
+    viewEl.insertBefore(strip, viewEl.firstChild);
+  }
 
   // User Profile Dropdown Toggle
   if (userMenuTrigger && userDropdown) {
@@ -191,12 +258,47 @@ document.addEventListener('DOMContentLoaded', () => {
     if (btn) btn.addEventListener('click', () => triggerGoogleLogin(btn));
   });
 
+  if (import.meta.env.DEV && import.meta.env.VITE_USE_EMULATORS === 'true' && navLoginBtn?.parentElement) {
+    const emuBtn = document.createElement('button');
+    emuBtn.id = 'emulator-test-login-btn';
+    emuBtn.type = 'button';
+    emuBtn.className = 'btn-secondary btn-sm';
+    emuBtn.textContent = 'Emulator Test Sign-In';
+    emuBtn.addEventListener('click', async () => {
+      emuBtn.disabled = true;
+      emuBtn.textContent = 'Signing in…';
+      try {
+        await loginWithEmulatorTestAccount();
+      } catch (err) {
+        showToast(friendlyFirebaseError(err, 'Emulator sign-in failed.'), 'danger');
+      } finally {
+        emuBtn.disabled = false;
+        emuBtn.textContent = 'Emulator Test Sign-In';
+      }
+    });
+    navLoginBtn.parentElement.insertBefore(emuBtn, navLoginBtn);
+  }
+
   const doLogout = async () => { await logoutUser(); };
   document.querySelectorAll('#logout-btn, #onboard-logout-btn, .dropdown-logout').forEach(btn => {
     btn.addEventListener('click', doLogout);
   });
 
-  // ── FAQ ACCORDION (Landing Page) ───────────────────────────────────────────
+  // Landing Page Universal Ingestion Preview Tabs
+  document.querySelectorAll('.mockup-tab[data-mockup-tab]').forEach(tab => {
+    tab.addEventListener('click', () => {
+      const target = tab.getAttribute('data-mockup-tab');
+      document.querySelectorAll('.mockup-tab[data-mockup-tab]').forEach(t => {
+        const isActive = t.getAttribute('data-mockup-tab') === target;
+        t.classList.toggle('active', isActive);
+        t.setAttribute('aria-selected', String(isActive));
+      });
+      document.getElementById('mockup-panel-excel')?.classList.toggle('hidden', target !== 'excel');
+      document.getElementById('mockup-panel-manual')?.classList.toggle('hidden', target !== 'manual');
+    });
+  });
+
+  // FAQ Accordion (Landing Page)
   document.querySelectorAll('.faq-question').forEach(btn => {
     btn.addEventListener('click', () => {
       const item = btn.closest('.faq-item');
@@ -206,6 +308,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // ── AUTH STATE ROUTER ──────────────────────────────────────────────────────
   onAuthChange(async (user) => {
+    document.body.classList.toggle('app-authenticated', Boolean(user));
+    if (topbarPageTitle) topbarPageTitle.classList.toggle('hidden', !user);
+
     if (user) {
       publicNavLinks.classList.add('hidden');
       appNavLinks.classList.remove('hidden');
@@ -292,6 +397,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
     try {
       allMyGroups = await getUserGroups();
+      if (allMyGroups._fromCache && !isNavigatorOnline()) {
+        updateNetworkBanner('offline', 'You are offline — showing cached squad and timetable data. Changes cannot be saved until you reconnect.');
+      } else if (allMyGroups._fromCache) {
+        updateNetworkBanner('cached', 'Showing cached data while reconnecting to server…');
+      }
     } catch(e) {
       console.error('getUserGroups failed:', e);
       showToast(friendlyFirebaseError(e, 'Unable to load your squads. Please try again.'), 'danger');
@@ -384,9 +494,27 @@ document.addEventListener('DOMContentLoaded', () => {
   const dashTodayList       = document.getElementById('dash-today-schedule-list');
   const dashSquadPresence   = document.getElementById('dash-squad-presence-list');
 
-  // Quick Dashboard Navigation
+  // Quick Dashboard Navigation & Actions
   document.getElementById('dash-view-full-timetable')?.addEventListener('click', () => switchView('upload-view'));
   document.getElementById('dash-find-free-slots-btn')?.addEventListener('click', () => switchView('free-slots-view'));
+  document.getElementById('dash-quick-add-class-btn')?.addEventListener('click', () => {
+    switchView('upload-view');
+    document.getElementById('open-manual-class-modal-btn')?.click();
+  });
+  document.getElementById('dash-quick-meeting-btn')?.addEventListener('click', () => {
+    switchView('meetings-view');
+    document.getElementById('schedule-meeting-btn')?.click();
+  });
+  document.getElementById('dash-copy-code-btn')?.addEventListener('click', async () => {
+    const code = activeGroupMeta?.code;
+    if (!code) return;
+    try {
+      await navigator.clipboard.writeText(code);
+      showToast(`Invite code "${code}" copied!`, 'success');
+    } catch {
+      showToast(`Invite code: ${code}`, 'info');
+    }
+  });
 
   async function renderDashboard() {
     if (!auth.currentUser || !activeGroupId) return;
@@ -473,11 +601,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 ${inClassNow ? '<span class="now-badge">NOW</span>' : ''}
               </div>
               <div class="slot-details-col">
-                <div class="slot-subject">${data.subject || 'Class'}</div>
+                <div class="slot-subject">${escapeHtml(data.subject || 'Class')}</div>
                 <div class="slot-meta">
-                  <span class="type-badge type-${data.type || 'L'}">${data.typeLabel || 'Lecture'}</span>
-                  ${data.room ? `<span>📍 ${data.room}</span>` : ''}
-                  ${data.batch ? `<span>${data.batch}</span>` : ''}
+                  <span class="type-badge type-${escapeHtml(data.type || 'L')}">${escapeHtml(data.typeLabel || 'Lecture')}</span>
+                  ${data.room ? `<span>📍 ${escapeHtml(data.room)}</span>` : ''}
+                  ${data.batch ? `<span>${escapeHtml(data.batch)}</span>` : ''}
                 </div>
               </div>
             `;
@@ -727,18 +855,29 @@ document.addEventListener('DOMContentLoaded', () => {
   window.__unisyncToast = showToast;
   window.__unisyncConfirm = showConfirmDialog;
 
+  function escapeHtml(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
   function friendlyFirebaseError(err, fallback = 'Something went wrong. Please try again.') {
     console.error('[UniSync Error]', err);
+    const kind = classifyError(err);
     const code = String(err?.code || '').toLowerCase();
-    const msg = String(err?.message || '').toLowerCase();
-    if (code.includes('permission-denied') || msg.includes('permission-denied')) {
+    if (kind === 'PERMISSION_DENIED') {
       return 'You do not have permission to perform this action.';
     }
-    if (code.includes('unauthenticated') || code.includes('token-expired')) {
+    if (kind === 'AUTH_EXPIRED') {
       return 'Your session has expired. Please sign in again.';
     }
-    if (code.includes('unavailable') || code.includes('network-request-failed') || msg.includes('network')) {
-      return 'Network connection issue. Please check your internet and try again.';
+    if (kind === 'NETWORK_OFFLINE') {
+      return err?.code === 'NETWORK_OFFLINE' && err?.message
+        ? err.message
+        : 'Network connection issue. Please check your internet and try again.';
     }
     if (code.includes('not-found')) {
       return 'The requested item could not be found. It may have been removed.';
@@ -752,6 +891,44 @@ document.addEventListener('DOMContentLoaded', () => {
     return fallback;
   }
   window.__unisyncFriendlyError = friendlyFirebaseError;
+
+  // ── OFFLINE / RECONNECTION STATUS & AUTO-SYNC ─────────────────────────────
+  const networkBanner = document.getElementById('network-status-banner');
+  const networkBannerText = document.getElementById('network-status-text');
+
+  function updateNetworkBanner(mode, customMessage = '') {
+    if (!networkBanner || !networkBannerText) return;
+    networkBanner.classList.remove('hidden', 'offline', 'syncing', 'cached');
+    if (mode === 'online') {
+      networkBanner.classList.add('hidden');
+      networkBannerText.textContent = '';
+      return;
+    }
+    networkBanner.classList.add(mode);
+    networkBannerText.textContent = customMessage;
+  }
+
+  if (!isNavigatorOnline()) {
+    updateNetworkBanner('offline', 'You are offline — showing cached data. Changes cannot be saved until you reconnect.');
+  }
+
+  window.addEventListener('offline', () => {
+    updateNetworkBanner('offline', 'You are offline — showing cached data. Changes cannot be saved until you reconnect.');
+  });
+
+  window.addEventListener('online', async () => {
+    updateNetworkBanner('syncing', 'Back online — syncing your workspace…');
+    try {
+      if (auth.currentUser) {
+        await reloadAllUserGroups();
+        await refreshGmailStatus().catch(() => {});
+      }
+      updateNetworkBanner('online');
+      showToast('Back online! Workspace synced.', 'success');
+    } catch {
+      updateNetworkBanner('cached', 'Reconnected, but some data could not refresh yet. Please retry.');
+    }
+  });
 
   // Global Escape-to-close for any open modal overlay
   document.addEventListener('keydown', (e) => {
@@ -1597,31 +1774,91 @@ document.addEventListener('DOMContentLoaded', () => {
   fileDropArea?.addEventListener('click', (e) => { if (e.target !== fileInput) fileInput.click(); });
   fileInput?.addEventListener('change', () => { if (fileInput.files[0]) handleExcelFile(fileInput.files[0]); });
 
-  async function handleExcelFile(file) {
-    if (!file.name.endsWith('.xlsx') && !file.name.endsWith('.xls')) {
-      showToast('Please upload an Excel (.xlsx or .xls) file.', 'danger');
-      return;
+  const institutionSelect = document.getElementById('upload-institution-select');
+  const profileInstitutionSelect = document.getElementById('profile-institution-select');
+  const profileTimezoneSelect = document.getElementById('profile-timezone-select');
+  const importSaveModeSelect = document.getElementById('import-save-mode');
+  const excelFormatHint = document.getElementById('excel-format-hint');
+  let selectedInstitutionId = localStorage.getItem('unisync_institution_id') || DEFAULT_INSTITUTION_ID;
+  let selectedTimeZone = getSafeTimeZonePreference(localStorage.getItem('unisync_timezone'));
+
+  function populateTimezoneOptions() {
+    if (!profileTimezoneSelect) return;
+    const zones = Array.from(new Set([selectedTimeZone, ...COMMON_TIMEZONES]));
+    profileTimezoneSelect.innerHTML = '';
+    for (const tz of zones) {
+      const opt = document.createElement('option');
+      opt.value = tz;
+      opt.textContent = tz;
+      profileTimezoneSelect.appendChild(opt);
     }
+    profileTimezoneSelect.value = selectedTimeZone;
+  }
+
+  function syncInstitutionUploadUI(instId) {
+    const cfg = getInstitutionConfig(instId);
+    selectedInstitutionId = cfg.id;
+    if (institutionSelect) institutionSelect.value = cfg.id;
+    if (profileInstitutionSelect) profileInstitutionSelect.value = cfg.id;
+    if (excelFormatHint) {
+      excelFormatHint.textContent = cfg.supportsExcelImport
+        ? `Supported formats: ${cfg.importLabel}.`
+        : `Supported format: ${cfg.importLabel}. You can also use "+ Add Class Manually" above.`;
+    }
+    if (fileDropArea) {
+      fileDropArea.classList.remove('hidden');
+    }
+  }
+
+  populateTimezoneOptions();
+  syncInstitutionUploadUI(selectedInstitutionId);
+  institutionSelect?.addEventListener('change', (e) => {
+    const nextId = e.target.value || DEFAULT_INSTITUTION_ID;
+    localStorage.setItem('unisync_institution_id', nextId);
+    syncInstitutionUploadUI(nextId);
+  });
+
+  async function handleExcelFile(file) {
     fileDropArea.classList.add('hidden');
     uploadStatus.classList.remove('hidden');
-    timetableStatusText.innerText = 'Parsing Excel timetable…';
+    timetableStatusText.innerText = 'Parsing timetable…';
     previewPanel.classList.add('hidden');
 
     try {
-      const result = await parseLpuExcel(file);
+      const result = await parseTimetableForInstitution(selectedInstitutionId, file, {
+        targetTimeZone: selectedTimeZone
+      });
       if (!result.classes || result.classes.length === 0) {
         timetableStatusText.innerText = 'No classes found in the file. Please check format.';
         uploadStatus.style.color = 'var(--terracotta)';
-        fileDropArea.classList.remove('hidden');
+        syncInstitutionUploadUI(selectedInstitutionId);
         return;
       }
       renderEditablePreviewTable(result.classes);
       uploadStatus.classList.add('hidden');
       previewPanel.classList.remove('hidden');
+
+      const hasExisting = currentUserSchedule && Object.values(currentUserSchedule).some(
+        dayObj => dayObj && Object.keys(dayObj).length > 0
+      );
+      if (importSaveModeSelect) {
+        importSaveModeSelect.value = hasExisting ? 'merge' : 'replace';
+      }
+
+      if (result.stats) {
+        const parts = [`Imported ${result.stats.importedCount} slot(s)`];
+        if (result.stats.duplicateCount > 0) parts.push(`${result.stats.duplicateCount} duplicate(s) skipped`);
+        if (result.stats.skippedAllDayCount > 0) parts.push(`${result.stats.skippedAllDayCount} all-day event(s) skipped`);
+        if (result.stats.excludedCount > 0) parts.push(`${result.stats.excludedCount} EXDATE excluded`);
+        showToast(parts.join(' · '), 'info');
+        if (Array.isArray(result.stats.warnings) && result.stats.warnings.length > 0) {
+          showToast(result.stats.warnings[0], 'warning');
+        }
+      }
     } catch (err) {
       timetableStatusText.innerText = 'Parse error: ' + err.message;
       uploadStatus.style.color = 'var(--terracotta)';
-      fileDropArea.classList.remove('hidden');
+      syncInstitutionUploadUI(selectedInstitutionId);
     }
   }
 
@@ -1644,6 +1881,20 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!candidateClasses || candidateClasses.length === 0) {
       showToast('Please add at least one valid class before saving.', 'danger');
       return;
+    }
+
+    const hasExistingSavedClasses = currentUserSchedule && Object.values(currentUserSchedule).some(
+      dayObj => dayObj && Object.keys(dayObj).length > 0
+    );
+    const importMode = importSaveModeSelect?.value || 'replace';
+    if (importMode === 'replace' && hasExistingSavedClasses && !document.getElementById('upload-form')?.classList.contains('hidden')) {
+      const okReplace = await showConfirmDialog({
+        title: 'Replace Existing Timetable?',
+        message: 'Saving this imported preview will replace your current saved timetable for this squad. Continue?',
+        confirmText: 'Replace & Save',
+        danger: false
+      });
+      if (!okReplace) return;
     }
 
     // 3. Validate entries, ignore completely empty rows, and build schedule object
@@ -1725,16 +1976,24 @@ document.addEventListener('DOMContentLoaded', () => {
     // Keep workingParsedClasses in sync with latest harvested state
     workingParsedClasses = candidateClasses;
 
+    let finalScheduleToSave = scheduleToSave;
+    let mergeSummaryMsg = '✓ Timetable saved successfully!';
+    if (importMode === 'merge' && hasExistingSavedClasses) {
+      const merged = mergeTimetableSchedules(currentUserSchedule, candidateClasses);
+      finalScheduleToSave = merged.mergedSchedule;
+      mergeSummaryMsg = `✓ Merged timetable: ${merged.stats.addedCount} added, ${merged.stats.preservedCount} preserved, ${merged.stats.duplicateCount} duplicate(s) skipped.`;
+    }
+
     saveTimetableBtn.disabled = true;
     saveTimetableBtn.innerText = 'Saving…';
     if (uploadStatus) uploadStatus.classList.remove('hidden');
     if (timetableStatusText) timetableStatusText.innerText = 'Saving timetable to campus squad…';
 
     try {
-      await saveGroupSchedule(activeGroupId, scheduleToSave);
-      currentUserSchedule = scheduleToSave;
+      await saveGroupSchedule(activeGroupId, finalScheduleToSave);
+      currentUserSchedule = finalScheduleToSave;
       if (timetableStatusText) timetableStatusText.innerText = 'Timetable saved successfully!';
-      showToast('✓ Timetable saved successfully!');
+      showToast(mergeSummaryMsg);
       setTimeout(async () => {
         if (uploadStatus) uploadStatus.classList.add('hidden');
         saveTimetableBtn.disabled = false;
@@ -2139,9 +2398,10 @@ document.addEventListener('DOMContentLoaded', () => {
     return allStudentsCache || [];
   }
 
-  document.querySelector('[data-target="free-slots-view"]')?.addEventListener('click', async () => {
+  async function renderFreeSlotsFriends() {
     if (!activeGroupId) return;
     const cbl = document.getElementById('friend-checkbox-list');
+    if (!cbl) return;
     cbl.innerHTML = 'Loading squad members…';
     try {
       const students = await loadGroupStudents();
@@ -2151,7 +2411,7 @@ document.addEventListener('DOMContentLoaded', () => {
         label.className = 'friend-checkbox-card';
         label.innerHTML = `
           <input type="checkbox" value="${index}" class="friend-cb" />
-          <span>${student.name}</span>
+          <span>${escapeHtml(student.name)}</span>
         `;
         label.querySelector('input').addEventListener('change', function() {
           label.classList.toggle('selected', this.checked);
@@ -2161,7 +2421,7 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch {
       cbl.innerHTML = 'Error loading squad members.';
     }
-  });
+  }
 
   document.getElementById('find-common-slots-btn')?.addEventListener('click', () => {
     if (!allStudentsCache) return;
@@ -2423,6 +2683,17 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
+  // Enter-key submission for squad create & join inputs
+  document.getElementById('create-group-name')?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); createGroupBtn?.click(); }
+  });
+  createCodeInput?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); createGroupBtn?.click(); }
+  });
+  document.getElementById('join-group-code')?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); joinGroupBtn?.click(); }
+  });
+
   async function renderGroupsDashboard() {
     const grid = document.getElementById('my-groups-grid');
     if (!grid) return;
@@ -2441,11 +2712,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
       const card = document.createElement('div');
       card.className = 'group-card';
+      const safeName = escapeHtml(group.name);
+      const safeCode = escapeHtml(group.code);
       card.innerHTML = `
         <div class="group-card-header">
-          <div class="group-avatar">${group.name.substring(0,1).toUpperCase()}</div>
+          <div class="group-avatar">${escapeHtml(group.name.substring(0, 1).toUpperCase())}</div>
           <div style="flex:1;">
-            <h3 style="font-size:1.15rem; margin-bottom:2px;">${group.name}</h3>
+            <h3 style="font-size:1.15rem; margin-bottom:2px;">${safeName}</h3>
             <span class="role-badge ${isAdmin ? 'admin' : 'member'}">${isAdmin ? '● Admin' : 'Member'}</span>
           </div>
         </div>
@@ -2456,13 +2729,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
         <div class="group-invite-code">
           <span class="code-label">Invite Code</span>
-          <span class="code-value">${group.code}</span>
+          <span class="code-value" id="group-code-val-${group.id}">${safeCode}</span>
+          <button type="button" class="btn-secondary btn-sm copy-group-code-btn" data-code="${safeCode}" aria-label="Copy invite code ${safeCode}" style="padding:2px 8px; font-size:0.75rem; margin-left:auto;">Copy</button>
         </div>
 
         <div style="display:flex; flex-direction:column; gap:8px; margin-top:auto;">
           <button class="btn-primary btn-sm dashboard-chat-btn" data-id="${group.id}">💬 Squad Chat</button>
           ${isAdmin ? `
             <button class="btn-secondary btn-sm manage-members-btn" data-id="${group.id}">👥 Manage Members</button>
+            <button class="btn-secondary btn-sm regenerate-code-btn" data-id="${group.id}">🔄 Regenerate Code</button>
             <button class="btn-secondary btn-sm dashboard-delete-btn" data-id="${group.id}" style="color:var(--terracotta); border-color:var(--terracotta);">Delete Squad</button>
           ` : `
             <button class="btn-secondary btn-sm dashboard-leave-btn" data-id="${group.id}" style="color:var(--terracotta); border-color:var(--terracotta);">Leave Squad</button>
@@ -2473,6 +2748,46 @@ document.addEventListener('DOMContentLoaded', () => {
       `;
       grid.appendChild(card);
     }
+
+    // Copy invite code buttons
+    document.querySelectorAll('.copy-group-code-btn').forEach(b => {
+      b.addEventListener('click', async () => {
+        const code = b.getAttribute('data-code') || '';
+        try {
+          await navigator.clipboard.writeText(code);
+          showToast(`Invite code "${code}" copied!`, 'success');
+        } catch {
+          showToast(`Invite code: ${code}`, 'info');
+        }
+      });
+    });
+
+    // Regenerate invite code buttons (Admin)
+    document.querySelectorAll('.regenerate-code-btn').forEach(b => {
+      b.addEventListener('click', async (e) => {
+        const gid = e.currentTarget.getAttribute('data-id');
+        if (!gid) return;
+        const confirmed = await showConfirmDialog({
+          title: 'Regenerate Invite Code',
+          message: 'Generate a new invite code for this squad? Existing members stay in the squad.',
+          confirmText: 'Regenerate'
+        });
+        if (!confirmed) return;
+        const btn = e.currentTarget;
+        btn.disabled = true;
+        btn.textContent = 'Regenerating…';
+        try {
+          const newCode = await regenerateGroupCode(gid);
+          showToast(`New invite code: ${newCode}`, 'success');
+          await reloadAllUserGroups();
+        } catch (err) {
+          showToast(err.message || 'Failed to regenerate code', 'danger');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = '🔄 Regenerate Code';
+        }
+      });
+    });
 
     // Attach leave / delete / manage / chat listeners
     document.querySelectorAll('.dashboard-chat-btn').forEach(b => {
@@ -2525,9 +2840,9 @@ document.addEventListener('DOMContentLoaded', () => {
             <div style="font-weight:700; font-size:0.8rem; margin-bottom:8px; text-transform:uppercase; color:var(--ink-muted);">Squad Members (${members.length})</div>
             ${members.map(m => `
               <div style="display:flex; justify-content:space-between; align-items:center; padding:6px 0; border-bottom:1px solid var(--border); font-size:0.84rem;">
-                <span>${m.name} ${m.id === auth.currentUser.uid ? '<strong>(You)</strong>' : ''}</span>
+                <span>${escapeHtml(m.name)} ${m.id === auth.currentUser.uid ? '<strong>(You)</strong>' : ''}</span>
                 ${m.id !== auth.currentUser.uid ? `
-                  <button class="kick-member-btn" data-group="${gid}" data-uid="${m.id}" data-name="${m.name}" style="background:none; border:none; color:var(--terracotta); font-size:0.75rem; cursor:pointer;">Remove</button>
+                  <button class="kick-member-btn" data-group="${gid}" data-uid="${m.id}" data-name="${escapeHtml(m.name)}" style="background:none; border:none; color:var(--terracotta); font-size:0.75rem; cursor:pointer;">Remove</button>
                 ` : ''}
               </div>
             `).join('')}
@@ -2571,20 +2886,31 @@ document.addEventListener('DOMContentLoaded', () => {
     statusText.innerText = 'Saving profile…';
 
     try {
+      if (profileInstitutionSelect) {
+        const nextInst = profileInstitutionSelect.value || DEFAULT_INSTITUTION_ID;
+        localStorage.setItem('unisync_institution_id', nextInst);
+        syncInstitutionUploadUI(nextInst);
+      }
+      if (profileTimezoneSelect) {
+        selectedTimeZone = getSafeTimeZonePreference(profileTimezoneSelect.value);
+        localStorage.setItem('unisync_timezone', selectedTimeZone);
+      }
       await updateGroupProfile(activeGroupId, name, []);
       currentUserProfile = await getGroupProfile(activeGroupId);
-      statusText.innerText = 'Profile saved successfully!';
+      statusText.innerText = 'Profile & preferences saved!';
       setTimeout(() => switchView('dashboard-view'), 1000);
     } catch(err) {
       statusText.innerText = 'Failed to save profile: ' + err.message;
     }
   });
 
-  document.querySelector('[data-target="profile-view"]')?.addEventListener('click', () => {
+  function hydrateProfileForm() {
     if (currentUserProfile) {
       if (displayNameInput) displayNameInput.value = currentUserProfile.name || '';
     }
-  });
+    if (profileInstitutionSelect) profileInstitutionSelect.value = selectedInstitutionId;
+    populateTimezoneOptions();
+  }
 
   // Helpers
   function isInClass(startTime, endTime) {

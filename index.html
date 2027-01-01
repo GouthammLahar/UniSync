@@ -1471,6 +1471,59 @@
       </div>
     </section>
 
+    <!-- ====================================================
+           VIEW: MEETINGS — Smart Meeting Scheduler
+      ==================================================== -->
+    <section id="meetings-view" class="view">
+      <div class="view-container">
+        <div class="meetings-page-header">
+          <div>
+            <h1 class="view-heading">Meetings</h1>
+            <p class="view-subheading">Schedule, track and coordinate meetings with your squad.</p>
+          </div>
+          <div class="meetings-header-actions" style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+            <button class="gmail-connect-btn" id="gmail-connect-btn" type="button"
+              title="Connect Gmail to send meeting invitations from your address">
+              <span class="gmail-status-dot"></span>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
+                <polyline points="22,6 12,13 2,6"></polyline>
+              </svg>
+              <span id="gmail-connect-btn-text">Connect Gmail</span>
+            </button>
+            <button class="btn-primary" id="schedule-meeting-btn">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <line x1="12" y1="5" x2="12" y2="19"></line>
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+              </svg>
+              Schedule Meeting
+            </button>
+          </div>
+        </div>
+        <div class="meetings-tab-bar">
+          <button class="meeting-tab-btn active" data-tab="upcoming">Upcoming</button>
+          <button class="meeting-tab-btn" data-tab="invitations">Invitations <span
+              class="meeting-invitations-badge hidden" id="meeting-invitations-badge">0</span></button>
+          <button class="meeting-tab-btn" data-tab="created">My Meetings</button>
+          <button class="meeting-tab-btn" data-tab="past">Past</button>
+        </div>
+        <div class="meetings-tab-content">
+          <div id="meetings-upcoming-panel" class="meetings-tab-panel active">
+            <div id="meetings-upcoming-list"></div>
+          </div>
+          <div id="meetings-invitations-panel" class="meetings-tab-panel">
+            <div id="meetings-invitations-list"></div>
+          </div>
+          <div id="meetings-created-panel" class="meetings-tab-panel">
+            <div id="meetings-created-list"></div>
+          </div>
+          <div id="meetings-past-panel" class="meetings-tab-panel">
+            <div id="meetings-past-list"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
   </main>
 
 
@@ -1597,59 +1650,6 @@
 
 
 
-
-  <!-- ====================================================
-         VIEW: MEETINGS — Smart Meeting Scheduler
-    ==================================================== -->
-  <section id="meetings-view" class="view">
-    <div class="view-container">
-      <div class="meetings-page-header">
-        <div>
-          <h1 class="view-heading">Meetings</h1>
-          <p class="view-subheading">Schedule, track and coordinate meetings with your squad.</p>
-        </div>
-        <div class="meetings-header-actions" style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-          <button class="gmail-connect-btn" id="gmail-connect-btn" type="button"
-            title="Connect Gmail to send meeting invitations from your address">
-            <span class="gmail-status-dot"></span>
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
-              <polyline points="22,6 12,13 2,6"></polyline>
-            </svg>
-            <span id="gmail-connect-btn-text">Connect Gmail</span>
-          </button>
-          <button class="btn-primary" id="schedule-meeting-btn">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-              <line x1="12" y1="5" x2="12" y2="19"></line>
-              <line x1="5" y1="12" x2="19" y2="12"></line>
-            </svg>
-            Schedule Meeting
-          </button>
-        </div>
-      </div>
-      <div class="meetings-tab-bar">
-        <button class="meeting-tab-btn active" data-tab="upcoming">Upcoming</button>
-        <button class="meeting-tab-btn" data-tab="invitations">Invitations <span
-            class="meeting-invitations-badge hidden" id="meeting-invitations-badge">0</span></button>
-        <button class="meeting-tab-btn" data-tab="created">My Meetings</button>
-        <button class="meeting-tab-btn" data-tab="past">Past</button>
-      </div>
-      <div class="meetings-tab-content">
-        <div id="meetings-upcoming-panel" class="meetings-tab-panel active">
-          <div id="meetings-upcoming-list"></div>
-        </div>
-        <div id="meetings-invitations-panel" class="meetings-tab-panel">
-          <div id="meetings-invitations-list"></div>
-        </div>
-        <div id="meetings-created-panel" class="meetings-tab-panel">
-          <div id="meetings-created-list"></div>
-        </div>
-        <div id="meetings-past-panel" class="meetings-tab-panel">
-          <div id="meetings-past-list"></div>
-        </div>
-      </div>
-    </div>
-  </section>
 
   <!-- ====================================================
          MODAL: MEETING CREATION (Multi-Step)
